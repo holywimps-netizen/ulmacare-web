@@ -136,16 +136,67 @@ function classifyItem(npayKorNm = '') {
   };
 }
 
+const EXTRA_GUIDES = [
+  { kw: ['라식', '라섹', '시력교정', '각막절삭'], unit: '회', defaultQty: 1, maxQty: 2, presets: [1, 2],
+    summary: '레이저로 각막을 정밀하게 교정해 안경·렌즈 없이 시력을 회복하는 비급여 안과 시술이에요.',
+    tip: '양안(두 눈) 기준인지 단안(한 눈) 기준인지와 수술 전 정밀검사·사후관리 비용 포함 여부를 꼭 확인하세요.' },
+  { kw: ['백내장', '인공수정체'], unit: '안', defaultQty: 2, maxQty: 2, presets: [1, 2],
+    summary: '혼탁해진 수정체를 제거하고 다초점 등 특수 인공수정체를 삽입하는 비급여 안과 수술이에요.',
+    tip: '단초점 렌즈는 건강보험이 적용되며, 다초점·난시교정 렌즈 종류에 따라 비용 차이가 큽니다.' },
+  { kw: ['체외충격파'], unit: '회', defaultQty: 5, maxQty: 15, presets: [1, 3, 5, 10],
+    summary: '통증 부위에 충격파 에너지를 전달해 염증을 줄이고 조직 재생을 돕는 비급여 물리치료예요.',
+    tip: '방사형·집중형 장비 종류와 1회 타수(쇼크 수)에 따라 가격 차이가 크니 미리 확인하세요.' },
+  { kw: ['수면', '진정'], unit: '회', defaultQty: 1, maxQty: 4, presets: [1, 2],
+    summary: '내시경이나 시술 시 불편함을 줄이기 위해 진정제를 투여하는 비급여 수면(진정) 관리료예요.',
+    tip: '검사비 본체는 별도이며, 위·대장 동시 진행 시 진정료가 달라질 수 있어요.' },
+  { kw: ['상급병실', '1인실', '2인실', '3인실', '특실'], unit: '일', defaultQty: 3, maxQty: 14, presets: [1, 3, 5, 7],
+    summary: '기준 병실 외에 1인실·특실 등 상급 병실을 이용할 때 발생하는 1일 기준 비급여 입원료예요.',
+    tip: '상급병실 차액은 실손보험 약관(세대별)에 따라 1일 보상 한도가 다르니 가입 조건을 확인하세요.' },
+  { kw: ['크라운', '보철', '치아교정', '교정', '인레이', '온레이'], unit: '개', defaultQty: 1, maxQty: 6, presets: [1, 2, 4],
+    summary: '손상된 치아를 씌우거나 배열을 바로잡는 치과 비급여 보철·교정 진료 항목이에요.',
+    tip: '지르코니아·골드 등 보철 재료와 신경치료·유지장치 등 추가 비용 포함 여부를 함께 비교하세요.' },
+  { kw: ['진단서', '소견서', '제증명', '증명서', '사본'], unit: '통', defaultQty: 1, maxQty: 5, presets: [1, 2, 3],
+    summary: '보험 청구·관공서·직장 제출용으로 병원에서 발급받는 비급여 의료 제증명 수수료예요.',
+    tip: '제증명 수수료는 보건복지부 상한 금액이 정해져 있으며, 동일 서류 추가 발급은 더 저렴한 경우가 많아요.' },
+  { kw: ['로봇', '다빈치'], unit: '회', defaultQty: 1, maxQty: 2, presets: [1, 2],
+    summary: '정밀 로봇 팔을 이용해 최소 절개로 진행하는 고난도 비급여 수술 항목이에요.',
+    tip: '입원비·마취료·검사비는 별도로 청구될 수 있으므로 총 예상 진료비를 상담 시 확인하세요.' },
+  { kw: ['추나', '약침', '한약', '첩약'], unit: '회', defaultQty: 5, maxQty: 15, presets: [1, 3, 5, 10],
+    summary: '근골격계 통증 완화나 체질 개선을 위해 한의원·한방병원에서 시행하는 비급여 한방 치료예요.',
+    tip: '추나요법은 연간 20회까지 건강보험 적용이 가능하니 급여 대상 여부를 먼저 확인해 보세요.' },
+  { kw: ['하이푸', '고주파', '레이저'], unit: '회', defaultQty: 1, maxQty: 5, presets: [1, 2, 3],
+    summary: '비절개 열·레이저 에너지를 활용해 병변을 치료하거나 시술하는 비급여 항목이에요.',
+    tip: '병변 크기와 시술 횟수, 마취·입원 포함 여부에 따라 최종 비용이 달라질 수 있어요.' },
+  { kw: ['예방접종', '백신', '주사'], unit: '회', defaultQty: 1, maxQty: 4, presets: [1, 2, 3],
+    summary: '감염병 예방이나 건강 관리를 위해 병원에서 접종하는 비급여 예방백신·주사 항목이에요.',
+    tip: '제조사(국산·수입)와 권장 접종 횟수(1~3회)를 확인해 총 접종 비용을 비교해 보세요.' },
+  { kw: ['수술', '시술', '절제술', '성형술'], unit: '회', defaultQty: 1, maxQty: 2, presets: [1, 2],
+    summary: '건강보험심사평가원에 공개된 병원별 비급여 수술·시술 진료비 항목이에요.',
+    tip: '마취료·입원료·치료재료대가 별도일 수 있으니 방문 전 총 예상 비용을 문의하세요.' },
+];
+
 function getGuideForItem(itemRow) {
   const nm = itemRow?.npay_kor_nm || '';
   const tab = POPULAR_TABS.find((t) => itemRow?.item_slug === t.slug || t.kw.some((k) => nm.includes(k)));
+  if (tab) {
+    return {
+      summary: itemRow?.ai_summary || tab.summary,
+      tip: itemRow?.ai_tip || tab.tip,
+      unit: itemRow?.unit || tab.unit,
+      defaultQty: Number(itemRow?.default_qty) || tab.defaultQty,
+      maxQty: tab.maxQty,
+      presets: tab.presets,
+    };
+  }
+  const extra = EXTRA_GUIDES.find((g) => g.kw.some((k) => nm.includes(k)));
+  const isGenericSummary = !itemRow?.ai_summary || itemRow.ai_summary.includes('건강보험심사평가원에 공개된 병원별');
   return {
-    summary: itemRow?.ai_summary || tab?.summary || '건강보험심사평가원에 공개된 병원별 공식 비급여 진료비 항목이에요.',
-    tip: itemRow?.ai_tip || tab?.tip || '추가 재료대나 검사 여부에 따라 최종 비용이 달라질 수 있으니 방문 전 병원에 확인하세요.',
-    unit: itemRow?.unit || tab?.unit || '회',
-    defaultQty: Number(itemRow?.default_qty) || tab?.defaultQty || 1,
-    maxQty: tab?.maxQty || 10,
-    presets: tab?.presets || [1, 3, 5, 10],
+    summary: (!isGenericSummary ? itemRow.ai_summary : extra?.summary) || '건강보험심사평가원에 공개된 병원별 공식 비급여 진료비 항목이에요.',
+    tip: extra?.tip || itemRow?.ai_tip || '추가 재료대나 검사 여부에 따라 최종 비용이 달라질 수 있으니 방문 전 병원에 확인하세요.',
+    unit: extra?.unit || itemRow?.unit || '회',
+    defaultQty: extra?.defaultQty || Number(itemRow?.default_qty) || 1,
+    maxQty: extra?.maxQty || 5,
+    presets: extra?.presets || [1, 2, 3, 5],
   };
 }
 
@@ -775,6 +826,14 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
     };
 
     const fmtWon = (n) => Math.round(Number(n) || 0).toLocaleString('ko-KR') + '원';
+    function cleanHospitalName(raw = '') {
+      const s = String(raw || '').trim();
+      let cleaned = s
+        .replace(/^(학교법인|의료법인|사회복지법인|재단법인|사단법인|주식회사|유한회사)\s*/g, '')
+        .replace(/^[가-힣A-Za-z0-9()·\-]*?(의료재단|의료원재단|학원|복지재단|재단법인|법인)\s*/g, '')
+        .trim();
+      return cleaned.length >= 3 ? cleaned : s;
+    }
     function showToast(msg) {
       const t = document.getElementById('toast');
       t.textContent = msg;
@@ -898,6 +957,13 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
           badge.className = 'text-[11px] font-semibold text-amber-700 bg-amber-50 px-2.5 py-0.5 rounded-full';
         }
 
+        if (window.history && window.history.replaceState && state.sido && state.item) {
+          const nextPath = '/' + encodeURIComponent(state.sido) + '/' + encodeURIComponent(state.item);
+          if (window.location.pathname !== nextPath) window.history.replaceState(null, '', nextPath);
+        }
+        if (data.item?.npay_kor_nm) {
+          document.title = data.sidoName + ' ' + data.item.npay_kor_nm + ' 비급여 가격 비교 · 얼마케어';
+        }
         renderSgguSelect(data.hospitals || []);
         renderPrices();
       } catch (e) {
@@ -1013,7 +1079,8 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
           const isCompared = state.compareIds.includes(h.ykiho);
           const badgeStyle = h.signal === 'green' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : h.signal === 'red' ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-amber-50 text-amber-800 border-amber-200';
           const badgeText = h.signal === 'green' ? '평균 대비 ' + h.diffPct + '% 저렴' : h.signal === 'red' ? '평균 대비 +' + h.diffPct + '% 높음' : '평균 대비 ' + (h.diffPct >= 0 ? '+' : '') + h.diffPct + '%';
-          const naverUrl = 'https://map.naver.com/p/search/' + encodeURIComponent((h.sggu_nm || '') + ' ' + h.yadm_nm);
+          const dispName = cleanHospitalName(h.yadm_nm);
+          const naverUrl = 'https://map.naver.com/p/search/' + encodeURIComponent((h.sggu_nm || '') + ' ' + dispName);
           return '<article class="bg-white rounded-2xl p-4 shadow-sm border ' + (isCompared ? 'border-blue-500 ring-2 ring-blue-500/15' : 'border-slate-200/80') + ' flex flex-col justify-between gap-3">' +
             '<div class="flex items-start justify-between gap-3">' +
               '<div class="min-w-0">' +
@@ -1021,7 +1088,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
                   '<span class="text-[11px] font-bold px-2 py-0.5 rounded-full border ' + badgeStyle + '">' + badgeText + '</span>' +
                   '<span class="text-[11px] text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">' + (h.cl_cd_nm || '병원') + '</span>' +
                 '</div>' +
-                '<h3 class="text-base font-extrabold text-slate-900 mt-1.5 truncate">' + h.yadm_nm + '</h3>' +
+                '<h3 class="text-base font-extrabold text-slate-900 mt-1.5 leading-snug break-keep">' + dispName + '</h3>' +
                 '<div class="text-xs text-slate-500 mt-0.5">' + h.sido_nm + ' ' + h.sggu_nm + (h.yadm_npay_nm ? ' · ' + h.yadm_npay_nm : '') + '</div>' +
               '</div>' +
               '<div class="text-right shrink-0">' +
@@ -1038,7 +1105,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
             '</div>' +
             '<div class="grid grid-cols-2 gap-2">' +
               '<a href="' + naverUrl + '" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center gap-1.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">N 네이버 지도 후기</a>' +
-              '<a href="https://search.naver.com/search.naver?query=' + encodeURIComponent(h.yadm_nm + ' 전화번호') + '" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center gap-1.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs font-bold">병원 전화·정보</a>' +
+              '<a href="https://search.naver.com/search.naver?query=' + encodeURIComponent(dispName + ' 전화번호') + '" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center gap-1.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs font-bold">병원 전화·정보</a>' +
             '</div>' +
           '</article>';
         }).join('');
@@ -1075,7 +1142,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
       if (state.compareIds.length) {
         const picked = enriched.filter((h) => state.compareIds.includes(h.ykiho));
         document.getElementById('compareCount').textContent = String(picked.length);
-        document.getElementById('compareNames').textContent = picked.map((p) => p.yadm_nm).join(' · ');
+        document.getElementById('compareNames').textContent = picked.map((p) => cleanHospitalName(p.yadm_nm)).join(' · ');
         bar.classList.remove('hidden');
       } else bar.classList.add('hidden');
       if (window.lucide) window.lucide.createIcons();
@@ -1201,7 +1268,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
       document.getElementById('compareModalBody').innerHTML = picked.map((h, i) => {
         const tot = h.cur_amt * state.qty;
         return '<div class="p-3.5 rounded-2xl border ' + (i === 0 ? 'border-emerald-300 bg-emerald-50/40' : 'border-slate-200') + ' space-y-1">' +
-          '<div class="flex items-center justify-between"><span class="font-extrabold text-sm">' + (i === 0 ? '🏆 ' : '') + h.yadm_nm + '</span><span class="font-extrabold text-blue-700 tabular-nums">' + fmtWon(tot) + '</span></div>' +
+          '<div class="flex items-center justify-between"><span class="font-extrabold text-sm">' + (i === 0 ? '🏆 ' : '') + cleanHospitalName(h.yadm_nm) + '</span><span class="font-extrabold text-blue-700 tabular-nums">' + fmtWon(tot) + '</span></div>' +
           '<div class="flex items-center justify-between text-xs text-slate-600"><span>1' + g.unit + ' ' + fmtWon(h.cur_amt) + ' · ' + h.sggu_nm + '</span><span class="font-bold ' + (i === 0 ? 'text-emerald-700' : 'text-rose-600') + '">' + (i === 0 ? '가장 저렴' : '+' + fmtWon(tot - cheapest)) + '</span></div>' +
         '</div>';
       }).join('');
@@ -1311,8 +1378,16 @@ export default {
     const parts = path.split('/').filter(Boolean);
     const initialSido = parts.length >= 2 && SIDO_LIST.some((s) => s.cd === parts[0]) ? parts[0] : '110000';
     const initialItem = parts.length >= 2 ? decodeURIComponent(parts[1]) : '';
-    const seoTitle = '얼마케어 (ulmacare.com) · 전국 753개 비급여 진료비 동네 최저가 & 총치료비 판독기';
-    const seoDesc = '심평원 공식 데이터 기반 전국 17개 시·도 753개 비급여 진료비 동네 최저가, 가성비 신호등, 횟수별 총치료비 자동 계산기.';
+    const sidoNameSeo = SIDO_LIST.find((s) => s.cd === initialSido)?.nm || '서울';
+    let seoTitle = '얼마케어 (ulmacare.com) · 전국 753개 비급여 진료비 동네 최저가 & 총치료비 판독기';
+    let seoDesc = '심평원 공식 데이터 기반 전국 17개 시·도 753개 비급여 진료비 동네 최저가, 가성비 신호등, 횟수별 총치료비 자동 계산기.';
+    if (initialItem) {
+      const seoItemRow = await env.DB.prepare('SELECT npay_kor_nm FROM items WHERE npay_cd = ?').bind(initialItem).first();
+      if (seoItemRow?.npay_kor_nm) {
+        seoTitle = `${sidoNameSeo} ${seoItemRow.npay_kor_nm} 비급여 가격 비교 · 얼마케어`;
+        seoDesc = `${sidoNameSeo} 지역 ${seoItemRow.npay_kor_nm} 심평원 공식 비급여 진료비 최저가·평균가 비교 및 총치료비 자동 계산기.`;
+      }
+    }
 
     return new Response(
       renderAppHtml({ seoTitle, seoDesc, seoUrl: url.href, initialSido, initialItem }),
