@@ -593,25 +593,25 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
     </div>
   </header>
 
-  <!-- Hero Banner (H1 size preserved; all other text enlarged for senior-friendly readability) -->
-  <section class="relative overflow-hidden bg-gradient-to-b from-slate-950 via-blue-950 to-blue-900 text-white pt-6 pb-12 px-4">
+  <!-- Hero Banner (Compact on mobile so search card appears immediately; 3 promo cards shown on PC) -->
+  <section class="relative overflow-hidden bg-gradient-to-b from-slate-950 via-blue-950 to-blue-900 text-white pt-4 pb-10 sm:pt-6 sm:pb-12 px-4">
     <div class="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-blue-500/20 blur-3xl"></div>
-    <div class="relative max-w-4xl mx-auto space-y-4">
-      <div class="flex flex-wrap items-center gap-2">
-        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs sm:text-sm font-semibold text-sky-200">
+    <div class="relative max-w-4xl mx-auto space-y-3 sm:space-y-4">
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <span class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs sm:text-sm font-semibold text-sky-200">
           <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
           <span>심평원 공식 데이터 · 광고 없는 100% 중립 비교</span>
         </span>
-        <span id="liveProofBadge" class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-xs sm:text-sm font-bold text-emerald-300">
-          전국 전체 항목 불러오는 중...
+        <span id="liveProofBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-xs sm:text-sm font-bold text-emerald-300">
+          심평원 공식 · 전체 항목 불러오는 중...
         </span>
       </div>
 
-      <div class="space-y-3">
-        <h1 class="text-2xl sm:text-[32px] font-extrabold tracking-tight leading-[1.45] text-white">
-          <span class="block">같은 치료인데 병원마다</span>
+      <div class="space-y-2 sm:space-y-3">
+        <h1 class="text-2xl sm:text-[32px] font-extrabold tracking-tight leading-[1.4] text-white break-keep">
+          <span class="block">같은 치료인데 우리 동네 병원은 <span class="text-sky-300">얼마</span>일까?</span>
           <span class="block mt-1">
-            <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-300 to-emerald-300">수십만 원씩 차이</span> 나는 이유, 1초 만에 확인하세요
+            <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-300 to-emerald-300">수십만 원 아끼는 진료비 케어</span>, 10초 만에 확인하세요
           </span>
         </h1>
         <p class="text-sm sm:text-base text-slate-200 leading-relaxed max-w-3xl break-keep">
@@ -619,7 +619,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
         </p>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+      <div class="hidden sm:grid sm:grid-cols-3 gap-3 pt-1">
         <div class="rounded-2xl bg-white/[0.08] border border-white/15 px-4 py-3">
           <div class="text-sm sm:text-base font-extrabold text-emerald-300">총치료비 부담 큰 분</div>
           <p class="text-sm text-slate-200 mt-1 leading-relaxed">도수 10회·임플란트 여러 개 총액과 절약액을 즉시 계산</p>
@@ -643,7 +643,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-1.5">
           <i data-lucide="map-pin" class="w-5 h-5 text-blue-600"></i>
-          <span>전국 비급여 진료비 1초 조회</span>
+          <span>전국 비급여 진료비 10초 조회</span>
         </h2>
         <span id="cacheStatusBadge" class="text-xs sm:text-sm font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full">
           심평원 공식 데이터 · 실시간 연동
@@ -1026,7 +1026,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
       state.meta = meta;
 
       document.getElementById('liveProofBadge').textContent =
-        '전체 ' + (meta.items?.length || 0).toLocaleString('ko-KR') + '개 항목 지원 · ' +
+        '심평원 공식 · ' + (meta.items?.length || 0).toLocaleString('ko-KR') + '개 항목 · ' +
         (meta.totals?.hospitals || 0).toLocaleString('ko-KR') + '개 병원 캐시됨';
 
       const items = meta.items || [];
