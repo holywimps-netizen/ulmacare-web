@@ -499,6 +499,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
   <meta property="og:url" content="${escapeHtml(seoUrl)}" />
   <meta property="og:type" content="website" />
   <meta name="theme-color" content="#0F172A" />
+  <meta name="naver-site-verification" content="89f7667967da1fbd030d22b6a02093a24ed970bb" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
