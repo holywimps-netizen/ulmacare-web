@@ -514,7 +514,7 @@ const MANIFEST_JSON = JSON.stringify({
   start_url: '/',
   display: 'standalone',
   background_color: '#0F172A',
-  theme_color: '#0F172A',
+  theme_color: '#1D4ED8',
   description: '심평원 공식 데이터 기반 전국 753개 비급여 진료비 동네 최저가 및 총치료비 비교 앱',
   icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }],
 });
@@ -544,7 +544,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
   <meta property="og:description" content="${escapeHtml(seoDesc)}" />
   <meta property="og:url" content="${escapeHtml(seoUrl)}" />
   <meta property="og:type" content="website" />
-  <meta name="theme-color" content="#0F172A" />
+  <meta name="theme-color" content="#1D4ED8" />
   <meta name="naver-site-verification" content="89f7667967da1fbd030d22b6a02093a24ed970bb" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
@@ -563,29 +563,29 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
 </head>
 <body class="min-h-screen pb-32">
 
-  <!-- Sticky Top Bar -->
-  <header class="sticky top-0 z-30 bg-slate-950/95 backdrop-blur border-b border-white/10">
+  <!-- Sticky Top Bar (Brighter royal-blue header clearly separated from deep navy hero below) -->
+  <header class="sticky top-0 z-30 bg-gradient-to-r from-blue-800 via-blue-700 to-indigo-800 backdrop-blur border-b border-sky-300/30 shadow-md">
     <div class="max-w-4xl mx-auto px-4 h-[72px] flex items-center justify-between gap-2">
       <a href="/" class="flex items-center gap-2.5 min-w-0">
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-cyan-400 text-white flex items-center justify-center shrink-0 shadow-md">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-400 to-cyan-300 text-blue-950 flex items-center justify-center shrink-0 shadow-md">
           <i data-lucide="activity" class="w-5 h-5"></i>
         </div>
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <span class="font-extrabold text-xl tracking-tight text-white truncate">얼마케어</span>
-            <span class="hidden sm:inline-block text-xs font-bold px-2 py-0.5 rounded-md bg-blue-500/20 text-sky-300 border border-sky-400/30 shrink-0">ulmacare.com</span>
+            <span class="hidden sm:inline-block text-xs font-bold px-2 py-0.5 rounded-md bg-white/15 text-sky-100 border border-white/25 shrink-0">ulmacare.com</span>
           </div>
-          <p class="text-xs sm:text-sm text-slate-300 leading-tight mt-0.5 truncate">병원 진료비 판독기</p>
+          <p class="text-xs sm:text-sm text-blue-100 leading-tight mt-0.5 truncate">병원 진료비 판독기</p>
         </div>
       </a>
       <div class="flex items-center gap-1.5 shrink-0">
         <button id="openGuideModalBtn" type="button"
-          class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-slate-100 text-sm font-bold flex items-center gap-1.5 shrink-0 transition">
+          class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-sm font-bold flex items-center gap-1.5 shrink-0 transition">
           <i data-lucide="lightbulb" class="w-4 h-4 text-amber-300"></i>
           <span>이용 팁</span>
         </button>
         <button id="openInstallModalBtn" type="button"
-          class="px-3 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 text-sm font-bold flex items-center gap-1.5 shrink-0 transition">
+          class="px-3 py-2 rounded-xl bg-emerald-400/25 hover:bg-emerald-400/35 border border-emerald-200/50 text-emerald-50 text-sm font-bold flex items-center gap-1.5 shrink-0 transition">
           <i data-lucide="smartphone" class="w-4 h-4"></i>
           <span>앱 설치</span>
         </button>
