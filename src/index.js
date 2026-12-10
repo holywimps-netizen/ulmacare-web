@@ -614,8 +614,8 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
             <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-300 to-emerald-300">수십만 원씩 차이</span> 나는 이유, 1초 만에 확인하세요
           </span>
         </h1>
-        <p class="text-sm sm:text-base text-slate-200 leading-relaxed max-w-2xl">
-          전국 17개 시·도 <strong class="text-white">전체 753개 비급여 항목</strong>을 어려운 의학 용어 몰라도 진료과별로 바로 찾아 비교하세요.
+        <p class="text-sm sm:text-base text-slate-200 leading-relaxed max-w-3xl break-keep">
+          전국 17개 시·도 <strong class="text-white">753개 비급여 항목</strong>을 의학 용어 몰라도 진료과별로 바로 비교하세요.
         </p>
       </div>
 
@@ -919,6 +919,12 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
       </div>
     </div>
   </div>
+
+  <!-- Scroll To Top Floating Button -->
+  <button id="scrollTopBtn" type="button" aria-label="맨 위로 이동" title="맨 위로"
+    class="hidden fixed bottom-5 right-4 sm:right-6 z-40 w-12 h-12 rounded-full bg-slate-900/90 hover:bg-blue-600 text-white shadow-xl border border-white/20 flex items-center justify-center transition-all">
+    <i data-lucide="arrow-up" class="w-5 h-5"></i>
+  </button>
 
   <div id="toast" class="hidden fixed top-24 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-sm font-bold px-5 py-3 rounded-full shadow-lg whitespace-nowrap"></div>
 
@@ -1366,6 +1372,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
         document.getElementById('compareNames').textContent = picked.map((p) => cleanHospitalName(p.yadm_nm)).join(' · ');
         bar.classList.remove('hidden');
       } else bar.classList.add('hidden');
+      syncScrollTopBtn();
       if (window.lucide) window.lucide.createIcons();
     }
 
@@ -1581,6 +1588,20 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
     document.getElementById('triggerPwaInstallBtn').addEventListener('click', async () => {
       if (deferredPrompt) { deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null; }
       modal.classList.add('hidden');
+    });
+
+    // Scroll-to-top button (appears after 300px scroll, lifts above compare bar if open)
+    const scrollTopBtn = document.getElementById('scrollTopBtn');
+    function syncScrollTopBtn() {
+      if (!scrollTopBtn) return;
+      const compareOpen = !document.getElementById('compareBar').classList.contains('hidden');
+      scrollTopBtn.style.bottom = compareOpen ? '5.5rem' : '1.25rem';
+      if (window.scrollY > 300) scrollTopBtn.classList.remove('hidden');
+      else scrollTopBtn.classList.add('hidden');
+    }
+    window.addEventListener('scroll', syncScrollTopBtn, { passive: true });
+    scrollTopBtn.addEventListener('click', () => {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     });
 
     if (window.lucide) window.lucide.createIcons();
