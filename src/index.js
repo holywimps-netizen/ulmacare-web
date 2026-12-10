@@ -636,7 +636,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
     </div>
   </section>
 
-  <main class="max-w-4xl mx-auto px-4 -mt-7 relative z-10 space-y-5">
+  <main class="max-w-4xl mx-auto px-4 -mt-7 relative z-10 space-y-3">
 
     <!-- 1. Easy 2-Step Department Finder + Everyday-Word Search + Region -->
     <section class="bg-white rounded-2xl p-4 sm:p-6 shadow-lg shadow-slate-900/5 border border-slate-200/80 space-y-4">
@@ -715,88 +715,92 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
       </div>
     </section>
 
-    <!-- 2. AI 1-Line Plain Explanation + Price Distribution -->
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-      <section class="lg:col-span-5 bg-gradient-to-br from-blue-50 via-indigo-50/60 to-white rounded-2xl p-4 sm:p-5 border border-blue-100 shadow-sm flex flex-col justify-center">
-        <div class="flex items-start gap-3">
-          <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
-            <i data-lucide="bot" class="w-5 h-5"></i>
-          </div>
-          <div class="min-w-0 flex-1">
-            <div class="flex flex-wrap items-center gap-1.5 mb-2">
-              <span id="aiBadgeLabel" class="text-xs sm:text-sm font-extrabold text-blue-700 bg-blue-100 px-2.5 py-0.5 rounded-md">AI 쉽게 풀이</span>
-              <span id="aiCodeTag" class="text-xs font-semibold text-slate-500"></span>
+    <!-- 2. Collapsible AI Plain Explanation + Compact Price Distribution -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+      <section class="lg:col-span-5 bg-gradient-to-br from-blue-50 via-indigo-50/60 to-white rounded-2xl p-3 sm:p-4 border border-blue-100 shadow-sm flex flex-col justify-center">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <div class="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0">
+              <i data-lucide="bot" class="w-4 h-4"></i>
             </div>
-            <h3 id="aiOfficialName" class="text-sm font-extrabold text-blue-900 mb-1.5 leading-snug break-keep"></h3>
-            <p id="aiSummary" class="text-base font-bold text-slate-900 leading-relaxed"></p>
-            <p id="aiTip" class="text-sm text-slate-700 mt-2 leading-relaxed"></p>
+            <div class="min-w-0">
+              <span id="aiBadgeLabel" class="text-xs sm:text-sm font-extrabold text-blue-700 bg-blue-100 px-2 py-0.5 rounded-md inline-block">AI 쉽게 풀이</span>
+              <span id="aiCodeTag" class="hidden sm:inline text-xs font-semibold text-slate-400 ml-1"></span>
+            </div>
           </div>
+          <button id="toggleAiDetailBtn" type="button" aria-expanded="false"
+            class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-blue-50 border border-blue-200 text-blue-700 text-xs sm:text-sm font-bold flex items-center gap-1 shrink-0 transition">
+            <span id="toggleAiDetailText">자세히</span>
+            <i id="toggleAiDetailIcon" data-lucide="chevron-down" class="w-4 h-4 transition-transform"></i>
+          </button>
+        </div>
+        <div id="aiDetailBody" class="hidden mt-2.5 pt-2.5 border-t border-blue-100 space-y-1.5">
+          <h3 id="aiOfficialName" class="text-xs sm:text-sm font-extrabold text-blue-900 leading-snug break-words"></h3>
+          <p id="aiSummary" class="text-sm sm:text-base font-bold text-slate-900 leading-relaxed"></p>
+          <p id="aiTip" class="text-xs sm:text-sm text-slate-700 leading-relaxed"></p>
         </div>
       </section>
 
-      <section class="lg:col-span-7 bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80 space-y-4">
-        <div class="flex items-start justify-between gap-2">
+      <section class="lg:col-span-7 bg-white rounded-2xl p-3 sm:p-4 shadow-sm border border-slate-200/80 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
           <div class="min-w-0">
-            <h2 id="statsTitle" class="text-base sm:text-lg font-extrabold text-slate-900">시세 분포</h2>
-            <p id="statsSubtitle" class="text-sm text-slate-600 mt-0.5"></p>
-          </div>
-          <div class="flex items-center gap-2 shrink-0">
-            <div class="text-right">
-              <div class="text-xs text-slate-500">최저~최고 격차</div>
-              <div id="priceSpread" class="text-base sm:text-lg font-extrabold text-rose-600 tabular-nums whitespace-nowrap">-</div>
+            <h2 id="statsTitle" class="text-sm sm:text-base font-extrabold text-slate-900 truncate">시세 분포</h2>
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 mt-0.5">
+              <span id="statsSubtitle"></span>
+              <span id="priceSpread" class="font-extrabold text-rose-600 tabular-nums whitespace-nowrap">-</span>
             </div>
-            <button id="shareResultBtn" type="button" title="현재 조회 결과 공유"
-              class="h-10 px-3 rounded-xl bg-slate-100 hover:bg-blue-50 hover:text-blue-700 border border-slate-200 text-slate-800 text-sm font-bold flex items-center gap-1.5 shrink-0 transition">
-              <i data-lucide="share-2" class="w-4 h-4"></i>
-              <span>공유</span>
-            </button>
           </div>
+          <button id="shareResultBtn" type="button" title="현재 조회 결과 공유"
+            class="h-8 sm:h-9 px-2.5 sm:px-3 rounded-xl bg-slate-100 hover:bg-blue-50 hover:text-blue-700 border border-slate-200 text-slate-800 text-xs sm:text-sm font-bold flex items-center gap-1 shrink-0 transition">
+            <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
+            <span>공유</span>
+          </button>
         </div>
-        <div class="pt-6 pb-1">
-          <div class="relative h-3.5 rounded-full bg-gradient-to-r from-emerald-400 via-amber-400 to-rose-500">
-            <div id="avgMarker" class="absolute -top-7 -translate-x-1/2 flex flex-col items-center transition-all" style="left:50%">
-              <span id="avgMarkerLabel" class="text-xs font-bold bg-slate-900 text-white px-2.5 py-0.5 rounded-full whitespace-nowrap tabular-nums">평균 -</span>
-              <div class="w-0.5 h-3.5 bg-slate-900"></div>
+        <div class="pt-5">
+          <div class="relative h-2.5 rounded-full bg-gradient-to-r from-emerald-400 via-amber-400 to-rose-500">
+            <div id="avgMarker" class="absolute -top-6 -translate-x-1/2 flex flex-col items-center transition-all" style="left:50%">
+              <span id="avgMarkerLabel" class="text-[11px] font-bold bg-slate-900 text-white px-2 py-0.5 rounded-full whitespace-nowrap tabular-nums">평균 -</span>
+              <div class="w-0.5 h-2.5 bg-slate-900"></div>
             </div>
           </div>
-          <div class="grid grid-cols-3 text-sm mt-3">
-            <div><div class="text-xs sm:text-sm text-slate-500">최저가</div><div id="minPriceVal" class="text-base sm:text-lg font-extrabold text-emerald-700 tabular-nums whitespace-nowrap">-</div></div>
-            <div class="text-center"><div class="text-xs sm:text-sm text-slate-500">중간값</div><div id="medianPriceVal" class="text-base sm:text-lg font-bold text-slate-800 tabular-nums whitespace-nowrap">-</div></div>
-            <div class="text-right"><div class="text-xs sm:text-sm text-slate-500">최고가</div><div id="maxPriceVal" class="text-base sm:text-lg font-extrabold text-rose-600 tabular-nums whitespace-nowrap">-</div></div>
+          <div class="grid grid-cols-3 text-xs sm:text-sm mt-2">
+            <div><span class="text-slate-500">최저 </span><span id="minPriceVal" class="font-extrabold text-emerald-700 tabular-nums whitespace-nowrap">-</span></div>
+            <div class="text-center"><span class="text-slate-500">중간 </span><span id="medianPriceVal" class="font-bold text-slate-800 tabular-nums whitespace-nowrap">-</span></div>
+            <div class="text-right"><span class="text-slate-500">최고 </span><span id="maxPriceVal" class="font-extrabold text-rose-600 tabular-nums whitespace-nowrap">-</span></div>
           </div>
         </div>
       </section>
     </div>
 
-    <!-- 3. Total Treatment Cost Calculator (Larger Text + Mobile No-Wrap) -->
-    <section class="bg-slate-900 text-white rounded-2xl p-4 sm:p-5 shadow-md space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 class="text-base sm:text-lg font-extrabold">총치료비 자동 계산기</h2>
-          <p class="text-xs sm:text-sm text-slate-300 mt-0.5">횟수·개수를 조절하면 아래 병원별 총치료비와 절약액이 바로 바뀌어요</p>
+    <!-- 3. Compact Total Treatment Cost Calculator -->
+    <section class="bg-slate-900 text-white rounded-2xl p-3 sm:p-4 shadow-md space-y-2.5">
+      <div class="flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <h2 class="text-sm sm:text-base font-extrabold">총치료비 자동 계산기</h2>
+          <p class="hidden sm:block text-xs text-slate-300 mt-0.5">횟수·개수를 조절하면 아래 병원별 총치료비와 절약액이 바로 바뀌어요</p>
         </div>
-        <div class="flex items-center gap-2 bg-slate-800 rounded-xl p-1.5 border border-slate-700">
-          <button id="qtyMinusBtn" type="button" class="w-8 h-8 rounded-lg bg-slate-700 hover:bg-slate-600 text-base font-bold">-</button>
-          <span id="qtyDisplay" class="min-w-[54px] text-center text-base font-extrabold tabular-nums">1회</span>
-          <button id="qtyPlusBtn" type="button" class="w-8 h-8 rounded-lg bg-blue-600 hover:bg-blue-500 text-base font-bold">+</button>
+        <div class="flex items-center gap-1.5 bg-slate-800 rounded-xl p-1 border border-slate-700 shrink-0">
+          <button id="qtyMinusBtn" type="button" class="w-7 h-7 rounded-lg bg-slate-700 hover:bg-slate-600 text-sm font-bold">-</button>
+          <span id="qtyDisplay" class="min-w-[46px] text-center text-sm sm:text-base font-extrabold tabular-nums">1회</span>
+          <button id="qtyPlusBtn" type="button" class="w-7 h-7 rounded-lg bg-blue-600 hover:bg-blue-500 text-sm font-bold">+</button>
         </div>
       </div>
-      <div class="space-y-2.5">
-        <input id="qtySlider" type="range" min="1" max="10" value="1" class="w-full" />
-        <div id="qtyPresets" class="flex flex-wrap gap-2"></div>
+      <div class="flex flex-col sm:flex-row sm:items-center gap-2">
+        <input id="qtySlider" type="range" min="1" max="10" value="1" class="w-full sm:flex-1" />
+        <div id="qtyPresets" class="flex flex-wrap gap-1.5 shrink-0"></div>
       </div>
-      <div class="grid grid-cols-3 gap-2">
-        <div class="bg-slate-800 rounded-xl p-2.5 sm:p-3.5 min-w-0">
-          <div class="text-xs sm:text-sm text-slate-300">평균 총액</div>
-          <div id="calcAvgTotal" class="text-sm sm:text-lg font-extrabold tabular-nums whitespace-nowrap tracking-tight mt-1">-</div>
+      <div class="grid grid-cols-3 gap-1.5 sm:gap-2">
+        <div class="bg-slate-800 rounded-xl py-2 px-2 sm:p-2.5 min-w-0">
+          <div class="text-[11px] sm:text-xs text-slate-300">평균 총액</div>
+          <div id="calcAvgTotal" class="text-xs sm:text-base font-extrabold tabular-nums whitespace-nowrap tracking-tight mt-0.5">-</div>
         </div>
-        <div class="bg-slate-800 rounded-xl p-2.5 sm:p-3.5 border border-emerald-500/40 min-w-0">
-          <div class="text-xs sm:text-sm text-emerald-300">최저 총액</div>
-          <div id="calcMinTotal" class="text-sm sm:text-lg font-extrabold text-emerald-400 tabular-nums whitespace-nowrap tracking-tight mt-1">-</div>
+        <div class="bg-slate-800 rounded-xl py-2 px-2 sm:p-2.5 border border-emerald-500/40 min-w-0">
+          <div class="text-[11px] sm:text-xs text-emerald-300">최저 총액</div>
+          <div id="calcMinTotal" class="text-xs sm:text-base font-extrabold text-emerald-400 tabular-nums whitespace-nowrap tracking-tight mt-0.5">-</div>
         </div>
-        <div class="bg-blue-600/20 rounded-xl p-2.5 sm:p-3.5 border border-blue-400/40 min-w-0">
-          <div class="text-xs sm:text-sm text-blue-200">최대 절약액</div>
-          <div id="calcSaveTotal" class="text-sm sm:text-lg font-extrabold text-white tabular-nums whitespace-nowrap tracking-tight mt-1">-</div>
+        <div class="bg-blue-600/20 rounded-xl py-2 px-2 sm:p-2.5 border border-blue-400/40 min-w-0">
+          <div class="text-[11px] sm:text-xs text-blue-200">최대 절약액</div>
+          <div id="calcSaveTotal" class="text-xs sm:text-base font-extrabold text-white tabular-nums whitespace-nowrap tracking-tight mt-0.5">-</div>
         </div>
       </div>
     </section>
@@ -1207,7 +1211,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
 
       const regionTitle = state.sggu === 'ALL' ? (d.sidoName + ' 전체') : (d.sidoName + ' ' + (state.sgguName || ''));
       document.getElementById('statsTitle').textContent = regionTitle + ' 시세 분포';
-      document.getElementById('statsSubtitle').textContent = '심평원 실데이터 ' + baseHospitals.length + '개 병원 기준 · 1' + g.unit + ' 단가';
+      document.getElementById('statsSubtitle').textContent = baseHospitals.length + '곳 기준 · 1' + g.unit + ' 단가';
       document.getElementById('priceSpread').textContent = amts.length ? ('최대 ' + fmtWon(s.max - s.min) + ' 차이') : '-';
       document.getElementById('minPriceVal').textContent = amts.length ? fmtWon(s.min) : '-';
       document.getElementById('medianPriceVal').textContent = amts.length ? fmtWon(s.median) : '-';
@@ -1228,7 +1232,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
       const presetsEl = document.getElementById('qtyPresets');
       presetsEl.innerHTML = (g.presets || [1, 5, 10]).map((p) => {
         const active = p === state.qty;
-        return '<button type="button" data-preset="' + p + '" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold ' +
+        return '<button type="button" data-preset="' + p + '" class="px-2.5 py-1 rounded-lg text-xs font-bold ' +
           (active ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-200 hover:bg-slate-700') + '">' + p + g.unit + ' 기준</button>';
       }).join('');
       presetsEl.querySelectorAll('button[data-preset]').forEach((b) => {
@@ -1589,6 +1593,21 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
       if (deferredPrompt) { deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null; }
       modal.classList.add('hidden');
     });
+
+    // Collapsible AI explanation toggle ('자세히 ▾' / '접기 ▴')
+    const toggleAiBtn = document.getElementById('toggleAiDetailBtn');
+    const aiDetailBody = document.getElementById('aiDetailBody');
+    const toggleAiText = document.getElementById('toggleAiDetailText');
+    const toggleAiIcon = document.getElementById('toggleAiDetailIcon');
+    if (toggleAiBtn && aiDetailBody) {
+      toggleAiBtn.addEventListener('click', () => {
+        const isHidden = aiDetailBody.classList.contains('hidden');
+        aiDetailBody.classList.toggle('hidden');
+        toggleAiBtn.setAttribute('aria-expanded', String(isHidden));
+        toggleAiText.textContent = isHidden ? '접기' : '자세히';
+        if (toggleAiIcon) toggleAiIcon.style.transform = isHidden ? 'rotate(180deg)' : 'rotate(0deg)';
+      });
+    }
 
     // Scroll-to-top button (appears after 300px scroll, lifts above compare bar if open)
     const scrollTopBtn = document.getElementById('scrollTopBtn');
