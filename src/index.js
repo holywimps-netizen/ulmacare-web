@@ -13,7 +13,7 @@ const HIRA_HOSTS = [
 
 const SIDO_LIST = [
   { cd: '110000', nm: '서울' },
-  { cd: '310000', nm: '경기' },
+  { cd: '310000', nm: '경기도' },
   { cd: '210000', nm: '부산' },
   { cd: '220000', nm: '인천' },
   { cd: '230000', nm: '대구' },
@@ -21,14 +21,14 @@ const SIDO_LIST = [
   { cd: '240000', nm: '광주' },
   { cd: '260000', nm: '울산' },
   { cd: '410000', nm: '세종' },
-  { cd: '320000', nm: '강원' },
+  { cd: '320000', nm: '강원도' },
   { cd: '330000', nm: '충북' },
   { cd: '340000', nm: '충남' },
   { cd: '350000', nm: '전북' },
   { cd: '360000', nm: '전남' },
   { cd: '370000', nm: '경북' },
   { cd: '380000', nm: '경남' },
-  { cd: '390000', nm: '제주' },
+  { cd: '390000', nm: '제주도' },
 ];
 
 const POPULAR_TABS = [
@@ -773,7 +773,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
 
     async function loadMeta() {
       const sidoSel = document.getElementById('sidoSelect');
-      sidoSel.innerHTML = SIDO_LIST.map((s) => '<option value="' + s.cd + '">' + s.nm + ' 전체</option>').join('');
+      sidoSel.innerHTML = SIDO_LIST.map((s) => '<option value="' + s.cd + '">' + s.nm + '</option>').join('');
       sidoSel.value = state.sido;
 
       const res = await fetch('/api/meta');
