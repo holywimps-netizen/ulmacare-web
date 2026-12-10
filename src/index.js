@@ -1,14 +1,14 @@
 /**
- * 얼마케어 (ulmacare.com) v3 — 하이브리드 온디맨드 캐시 (Cloudflare Workers + D1)
- * - 943개 심평원 전체 비급여 항목 자동 동기화 & 검색 지원
- * - 전국 17개 시·도 + 시·군·구 실시간 온디맨드 조회 & D1 30일 자동 캐싱
- * - 6대 인기 카테고리 원클릭 칩 + 병원 목록 10개씩 끊어 보기 (+10곳)
- * - AI 1줄 풀이, 시세 분포, 총치료비 자동 계산기, 신호등 필터, 3곳 비교함, PWA
+ * 얼마케어 (ulmacare.com) v3.1 — 하이브리드 온디맨드 캐시 (Cloudflare Workers + D1)
+ * - 심평원 753개 실제 가격 항목만 정확히 필터링 (190개 빈 상위 분류코드 자동 제외)
+ * - 6대 인기 카테고리별 실제 대표 말단 코드 1순위 자동 선택
+ * - 전국 17개 시·도 + 시·군·구 실시간 온디맨드 조회 & D1 30일 자동 캐싱 (HTTP 우선 고속 호출)
+ * - 병원 목록 10개씩 끊어 보기 (+10곳), 총치료비 계산기, 신호등 필터, 3곳 비교함, PWA
  */
 
 const HIRA_HOSTS = [
-  'https://apis.data.go.kr/B551182/nonPaymentDamtInfoService',
   'http://apis.data.go.kr/B551182/nonPaymentDamtInfoService',
+  'https://apis.data.go.kr/B551182/nonPaymentDamtInfoService',
 ];
 
 const SIDO_LIST = [
@@ -35,6 +35,7 @@ const POPULAR_TABS = [
   {
     slug: 'dosu',
     label: '도수치료',
+    defaultCode: 'MX1220000',
     kw: ['도수치료'],
     unit: '회',
     defaultQty: 10,
@@ -46,6 +47,7 @@ const POPULAR_TABS = [
   {
     slug: 'mri',
     label: 'MRI 검사',
+    defaultCode: 'HE1130000',
     kw: ['자기공명영상', 'MRI'],
     unit: '회',
     defaultQty: 1,
@@ -57,6 +59,7 @@ const POPULAR_TABS = [
   {
     slug: 'implant',
     label: '임플란트',
+    defaultCode: 'UB0010051',
     kw: ['임플란트'],
     unit: '개',
     defaultQty: 2,
@@ -68,6 +71,7 @@ const POPULAR_TABS = [
   {
     slug: 'shingles',
     label: '대상포진',
+    defaultCode: '3Z5200303',
     kw: ['대상포진'],
     unit: '회',
     defaultQty: 2,
@@ -78,8 +82,9 @@ const POPULAR_TABS = [
   },
   {
     slug: 'flu',
-    label: '독감(4가)',
-    kw: ['인플루엔자', '독감'],
+    label: '독감(백신)',
+    defaultCode: '3Z5201118',
+    kw: ['인플루엔자(독감)'],
     unit: '명',
     defaultQty: 3,
     maxQty: 6,
@@ -90,7 +95,8 @@ const POPULAR_TABS = [
   {
     slug: 'ultrasound',
     label: '초음파',
-    kw: ['초음파'],
+    defaultCode: 'EB4410000',
+    kw: ['초음파검사료'],
     unit: '회',
     defaultQty: 1,
     maxQty: 4,
@@ -99,6 +105,11 @@ const POPULAR_TABS = [
     tip: '질환 의심 소견이 있으면 건강보험(급여) 적용이 가능할 수 있으니 진료 시 문의하세요.',
   },
 ];
+
+// 심평원 상위 분류(폴더 제목) 코드 판별: 1로 시작하는 4자리 숫자 접두어(1032A, 1180Z010 등)는 병원 가격이 없음
+function isParentHeaderCode(npayCd = '') {
+  return /^1\d{3}/.test(String(npayCd).trim());
+}
 
 function classifyItem(npayKorNm = '') {
   for (const t of POPULAR_TABS) {
@@ -191,7 +202,7 @@ function buildServiceKeyParam(rawKey) {
   return k.includes('%') ? k : encodeURIComponent(k);
 }
 
-async function callHiraApi(operation, params, apiKey, timeoutMs = 12000) {
+async function callHiraApi(operation, params, apiKey, timeoutMs = 14000) {
   const encodedKey = buildServiceKeyParam(apiKey);
   if (!encodedKey) {
     return { ok: false, error: 'HIRA_API_KEY가 설정되지 않았습니다.' };
@@ -205,11 +216,12 @@ async function callHiraApi(operation, params, apiKey, timeoutMs = 12000) {
   for (let i = 0; i < HIRA_HOSTS.length; i++) {
     const url = `${HIRA_HOSTS[i]}/${operation}?serviceKey=${encodedKey}${qs ? '&' + qs : ''}`;
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const waitMs = i === 0 ? timeoutMs : 10000;
+    const timer = setTimeout(() => controller.abort(), waitMs);
     try {
       const res = await fetch(url, {
         signal: controller.signal,
-        headers: { 'User-Agent': 'UlmaCare/3.0 (Cloudflare Workers)' },
+        headers: { 'User-Agent': 'UlmaCare/3.1 (Cloudflare Workers)' },
       });
       clearTimeout(timer);
       if (!res.ok) {
@@ -257,7 +269,7 @@ async function ensureAllItemsLoaded(env) {
   for (const block of res.items) {
     const npayCd = getXmlTag(block, 'npayCd');
     const npayKorNm = getXmlTag(block, 'npayKorNm');
-    if (!npayCd || !npayKorNm) continue;
+    if (!npayCd || !npayKorNm || isParentHeaderCode(npayCd)) continue;
     const c = classifyItem(npayKorNm);
     stmts.push(
       env.DB.prepare(
@@ -302,9 +314,9 @@ async function fetchAndCachePricesOnDemand(env, sidoCd, itemCd) {
 
   const apiRes = await callHiraApi(
     'getNonPaymentItemHospList2',
-    { itemCd, sidoCd, pageNo: 1, numOfRows: 100 },
+    { itemCd, sidoCd, pageNo: 1, numOfRows: 60 },
     env.HIRA_API_KEY,
-    12000
+    14000
   );
 
   if (!apiRes.ok) {
@@ -315,7 +327,6 @@ async function fetchAndCachePricesOnDemand(env, sidoCd, itemCd) {
   const priceStmts = [];
   let validCount = 0;
 
-  // Ensure item exists in items table to satisfy foreign key
   const existingItem = await env.DB.prepare('SELECT npay_cd FROM items WHERE npay_cd = ?').bind(itemCd).first();
   if (!existingItem && apiRes.items.length) {
     const firstNm = getXmlTag(apiRes.items[0], 'npayKorNm') || itemCd;
@@ -407,7 +418,7 @@ const MANIFEST_JSON = JSON.stringify({
   display: 'standalone',
   background_color: '#0F172A',
   theme_color: '#0F172A',
-  description: '심평원 공식 데이터 기반 전국 943개 비급여 진료비 동네 최저가 및 총치료비 비교 앱',
+  description: '심평원 공식 데이터 기반 전국 753개 비급여 진료비 동네 최저가 및 총치료비 비교 앱',
   icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }],
 });
 
@@ -499,7 +510,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
           </span>
         </h1>
         <p class="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-2xl">
-          전국 17개 시·도 <strong class="text-white">전체 비급여 항목</strong>을 실시간으로 조회하고, 원하면 <strong class="text-white">원클릭 앱 설치(PWA)</strong>로 바로 쓰세요.
+          전국 17개 시·도 <strong class="text-white">전체 753개 비급여 항목</strong>을 실시간으로 조회하고, 원하면 <strong class="text-white">원클릭 앱 설치(PWA)</strong>로 바로 쓰세요.
         </p>
       </div>
 
@@ -522,7 +533,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
 
   <main class="max-w-4xl mx-auto px-4 -mt-7 relative z-10 space-y-4">
 
-    <!-- 1. Region & All 943 Items Search Box -->
+    <!-- 1. Region & All 753 Items Search Box -->
     <section class="bg-white rounded-2xl p-4 sm:p-5 shadow-lg shadow-slate-900/5 border border-slate-200/80 space-y-3.5">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
@@ -540,7 +551,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
         <div id="popularChips" class="flex flex-wrap gap-2"></div>
       </div>
 
-      <!-- Region (Sido + Sggu) & Full 943 Item Search -->
+      <!-- Region (Sido + Sggu) & Full Item Search -->
       <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
         <select id="sidoSelect" aria-label="시·도 선택"
           class="sm:col-span-3 h-11 px-3 rounded-xl bg-slate-50 border border-slate-200 text-sm font-bold text-slate-800 focus:outline-none focus:border-blue-500"></select>
@@ -553,7 +564,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
         <div class="relative sm:col-span-6">
           <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
           <input id="itemSearchInput" type="text" autocomplete="off"
-            placeholder="전체 943개 항목 검색 (예: 도수, MRI, 임플란트, 라식, 체외충격파)"
+            placeholder="전체 753개 항목 검색 (예: 도수, MRI, 임플란트, 라식, 체외충격파)"
             class="w-full h-11 pl-9 pr-3 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500" />
           <div id="itemSearchDropdown"
             class="hidden absolute left-0 right-0 top-12 z-30 bg-white rounded-xl border border-slate-200 shadow-xl overflow-hidden max-h-64 overflow-y-auto">
@@ -733,12 +744,12 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
     const INIT_SIDO = ${JSON.stringify(initialSido || '110000')};
     const INIT_ITEM = ${JSON.stringify(initialItem || '')};
     const SIDO_LIST = ${JSON.stringify(SIDO_LIST)};
-    const POPULAR_TABS = ${JSON.stringify(POPULAR_TABS.map((t) => ({ slug: t.slug, label: t.label })))};
+    const POPULAR_TABS = ${JSON.stringify(POPULAR_TABS.map((t) => ({ slug: t.slug, label: t.label, defaultCode: t.defaultCode })))};
 
     const PAGE_SIZE = 10;
     const state = {
       meta: null,
-      activeCatSlug: 'dosu',
+      activeCatSlug: 'mri',
       sido: INIT_SIDO || '110000',
       sggu: 'ALL',
       item: INIT_ITEM || '',
@@ -773,15 +784,14 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
         '전체 ' + (meta.items?.length || 0).toLocaleString('ko-KR') + '개 항목 지원 · ' +
         (meta.totals?.hospitals || 0).toLocaleString('ko-KR') + '개 병원 캐시됨';
 
-      // Default category: pick dosu if available, else mri, else all
       const items = meta.items || [];
       if (state.item) {
         const found = items.find((i) => i.npay_cd === state.item);
         if (found) state.activeCatSlug = found.item_slug || 'all';
       } else {
-        const hasDosu = items.some((i) => i.item_slug === 'dosu');
-        const hasMri = items.some((i) => i.item_slug === 'mri');
-        state.activeCatSlug = hasDosu ? 'dosu' : hasMri ? 'mri' : 'all';
+        // 첫 화면은 이미 서울 데이터가 캐시된 MRI 대표 항목(HE1130000)으로 0.1초 즉시 오픈
+        state.activeCatSlug = 'mri';
+        state.item = 'HE1130000';
       }
 
       renderPopularChips();
@@ -811,14 +821,27 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
       });
     }
 
-    function renderItemSelect(pickFirst = false) {
+    function renderItemSelect(pickDefault = false) {
       const items = state.meta?.items || [];
       const filtered = state.activeCatSlug === 'all' ? items : items.filter((i) => i.item_slug === state.activeCatSlug);
       const list = filtered.length ? filtered : items;
+      const tabDef = POPULAR_TABS.find((t) => t.slug === state.activeCatSlug);
+
+      // 대표 기본 코드를 맨 위로 정렬
+      const sorted = [...list].sort((a, b) => {
+        if (tabDef?.defaultCode) {
+          if (a.npay_cd === tabDef.defaultCode) return -1;
+          if (b.npay_cd === tabDef.defaultCode) return 1;
+        }
+        return (a.display_nm || a.npay_kor_nm).localeCompare(b.display_nm || b.npay_kor_nm, 'ko');
+      });
+
       const sel = document.getElementById('itemSelect');
-      sel.innerHTML = list.map((it) => '<option value="' + it.npay_cd + '">' + (it.display_nm || it.npay_kor_nm) + '</option>').join('');
-      if (pickFirst || !list.some((i) => i.npay_cd === state.item)) {
-        state.item = list[0]?.npay_cd || '';
+      sel.innerHTML = sorted.map((it) => '<option value="' + it.npay_cd + '">' + (it.display_nm || it.npay_kor_nm) + '</option>').join('');
+      if (pickDefault || !sorted.some((i) => i.npay_cd === state.item)) {
+        state.item = (tabDef?.defaultCode && sorted.some((i) => i.npay_cd === tabDef.defaultCode))
+          ? tabDef.defaultCode
+          : (sorted[0]?.npay_cd || '');
       }
       sel.value = state.item;
     }
@@ -955,7 +978,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
         listEl.innerHTML =
           '<div class="md:col-span-2 bg-white rounded-2xl p-8 text-center border border-slate-200 space-y-3">' +
             '<div class="text-sm text-slate-600">' + msg + '</div>' +
-            (d.apiError ? '<button type="button" onclick="loadPrices()" class="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold">다시 불러오기</button>' : '') +
+            '<button type="button" onclick="loadPrices()" class="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold">다시 불러오기</button>' +
           '</div>';
       } else {
         const visibleList = filtered.slice(0, state.visibleCount);
@@ -1024,7 +1047,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
       if (window.lucide) window.lucide.createIcons();
     }
 
-    // All 943-Item Autocomplete Search
+    // All 753-Item Autocomplete Search
     const itemInput = document.getElementById('itemSearchInput');
     const itemDropdown = document.getElementById('itemSearchDropdown');
     itemInput.addEventListener('input', (e) => {
@@ -1136,7 +1159,9 @@ export default {
 
     if (path === '/sitemap.xml') {
       const { results } = await env.DB.prepare('SELECT npay_cd FROM items ORDER BY is_popular DESC, npay_cd ASC LIMIT 1000').all();
-      const urls = (results || []).map((r) => `<url><loc>https://ulmacare.com/110000/${encodeURIComponent(r.npay_cd)}</loc></url>`);
+      const urls = (results || [])
+        .filter((r) => !isParentHeaderCode(r.npay_cd))
+        .map((r) => `<url><loc>https://ulmacare.com/110000/${encodeURIComponent(r.npay_cd)}</loc></url>`);
       return new Response(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://ulmacare.com/</loc></url>${urls.join('')}</urlset>`, {
         headers: { 'content-type': 'application/xml; charset=utf-8' },
       });
@@ -1145,11 +1170,16 @@ export default {
     if (path === '/api/meta') {
       await ensureAllItemsLoaded(env);
       const itemsRes = await env.DB.prepare('SELECT npay_cd, item_slug, npay_kor_nm, display_nm FROM items ORDER BY is_popular DESC, display_nm ASC').all();
+      // 190개 빈 상위 분류코드(1xxx) 제외 → 실제 병원 가격이 붙는 753개 말단 항목만 노출
+      const leafItems = (itemsRes.results || []).filter((it) => !isParentHeaderCode(it.npay_cd)).map((it) => {
+        const c = classifyItem(it.npay_kor_nm);
+        return { ...it, item_slug: c.slug, display_nm: c.displayNm };
+      });
       const hospCnt = await env.DB.prepare('SELECT COUNT(*) AS cnt FROM hospitals').first();
       const priceCnt = await env.DB.prepare('SELECT COUNT(*) AS cnt FROM prices').first();
       return jsonRes({
         sidos: SIDO_LIST,
-        items: itemsRes.results || [],
+        items: leafItems,
         totals: { hospitals: hospCnt?.cnt || 0, prices: priceCnt?.cnt || 0 },
       }, 200, 60);
     }
@@ -1159,7 +1189,6 @@ export default {
       const itemCd = url.searchParams.get('item') || '';
       const sidoObj = SIDO_LIST.find((s) => s.cd === sidoCd) || SIDO_LIST[0];
 
-      // Check existing DB rows first for this sido + item
       let hospRes = await env.DB.prepare(
         `SELECT h.ykiho, h.yadm_nm, h.cl_cd_nm, h.sido_nm, h.sggu_nm, p.cur_amt, p.yadm_npay_nm
          FROM prices p JOIN hospitals h ON p.ykiho = h.ykiho
@@ -1203,8 +1232,8 @@ export default {
     const parts = path.split('/').filter(Boolean);
     const initialSido = parts.length >= 2 && SIDO_LIST.some((s) => s.cd === parts[0]) ? parts[0] : '110000';
     const initialItem = parts.length >= 2 ? decodeURIComponent(parts[1]) : '';
-    const seoTitle = '얼마케어 (ulmacare.com) · 전국 943개 비급여 진료비 동네 최저가 & 총치료비 판독기';
-    const seoDesc = '심평원 공식 데이터 기반 전국 17개 시·도 943개 비급여 진료비 동네 최저가, 가성비 신호등, 횟수별 총치료비 자동 계산기.';
+    const seoTitle = '얼마케어 (ulmacare.com) · 전국 753개 비급여 진료비 동네 최저가 & 총치료비 판독기';
+    const seoDesc = '심평원 공식 데이터 기반 전국 17개 시·도 753개 비급여 진료비 동네 최저가, 가성비 신호등, 횟수별 총치료비 자동 계산기.';
 
     return new Response(
       renderAppHtml({ seoTitle, seoDesc, seoUrl: url.href, initialSido, initialItem }),
