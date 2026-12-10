@@ -823,6 +823,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
       searchQuery: '',
       compareIds: [],
       visibleCount: PAGE_SIZE,
+      userInteracted: false,
       data: null,
     };
 
@@ -882,6 +883,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
       }).join('');
       el.querySelectorAll('button[data-cat]').forEach((btn) => {
         btn.addEventListener('click', () => {
+          state.userInteracted = true;
           state.activeCatSlug = btn.getAttribute('data-cat');
           state.sggu = 'ALL';
           state.compareIds = [];
@@ -958,12 +960,14 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
           badge.className = 'text-[11px] font-semibold text-amber-700 bg-amber-50 px-2.5 py-0.5 rounded-full';
         }
 
-        if (window.history && window.history.replaceState && state.sido && state.item) {
-          const nextPath = '/' + encodeURIComponent(state.sido) + '/' + encodeURIComponent(state.item);
-          if (window.location.pathname !== nextPath) window.history.replaceState(null, '', nextPath);
-        }
-        if (data.item?.npay_kor_nm) {
-          document.title = data.sidoName + ' ' + data.item.npay_kor_nm + ' 비급여 가격 비교 · 얼마케어';
+        if (state.userInteracted) {
+          if (window.history && window.history.replaceState && state.sido && state.item) {
+            const nextPath = '/' + encodeURIComponent(state.sido) + '/' + encodeURIComponent(state.item);
+            if (window.location.pathname !== nextPath) window.history.replaceState(null, '', nextPath);
+          }
+          if (data.item?.npay_kor_nm) {
+            document.title = data.sidoName + ' ' + data.item.npay_kor_nm + ' 비급여 가격 비교 · 얼마케어';
+          }
         }
         renderSgguSelect(data.hospitals || []);
         renderPrices();
@@ -1175,6 +1179,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
     }
 
     function applySelectedItem(code, name) {
+      state.userInteracted = true;
       state.item = code;
       state.activeCatSlug = 'all';
       state.sggu = 'ALL';
@@ -1230,6 +1235,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
     });
 
     document.getElementById('sidoSelect').addEventListener('change', (e) => {
+      state.userInteracted = true;
       state.sido = e.target.value;
       state.sggu = 'ALL';
       state.visibleCount = PAGE_SIZE;
@@ -1241,6 +1247,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
       renderPrices();
     });
     document.getElementById('itemSelect').addEventListener('change', (e) => {
+      state.userInteracted = true;
       state.item = e.target.value;
       state.sggu = 'ALL';
       state.visibleCount = PAGE_SIZE;
