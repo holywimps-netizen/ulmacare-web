@@ -33,16 +33,16 @@ const SIDO_LIST = [
 ];
 
 const DEPT_LIST = [
-  { id: 'ortho', label: '🦴 뼈·관절·통증 (정형외과·재활)', defaultCode: 'MX1220000' },
-  { id: 'dental', label: '🦷 치과 (임플란트·크라운·교정)', defaultCode: 'UB0010051' },
-  { id: 'mri', label: '🧲 MRI · 영상검사 (뇌·척추·관절)', defaultCode: 'HE1130000' },
-  { id: 'checkup', label: '🩺 초음파 · 내시경 · 건강검사', defaultCode: 'EB4410000' },
-  { id: 'vaccine', label: '💉 예방접종 · 백신 (독감·대상포진)', defaultCode: '3Z5201118' },
-  { id: 'eye', label: '👁️ 안과 (백내장·시력교정·눈 검사)', defaultCode: '' },
-  { id: 'room_doc', label: '🏥 입원(1인실) · 진단서/서류', defaultCode: '' },
-  { id: 'oriental', label: '🌿 한의원 (추나·약침·한방)', defaultCode: '' },
+  { id: 'ortho', label: '🦴 뼈·관절·통증 (정형외과)', defaultCode: 'MX1220000' },
+  { id: 'dental', label: '🦷 치과 (임플란트·크라운)', defaultCode: 'UB0010051' },
+  { id: 'mri', label: '🧲 MRI · 영상검사', defaultCode: 'HE1130000' },
+  { id: 'checkup', label: '🩺 초음파 · 내시경 · 검사', defaultCode: 'EB4410000' },
+  { id: 'vaccine', label: '💉 예방접종 (독감·대상포진)', defaultCode: '3Z5201118' },
+  { id: 'eye', label: '👁️ 안과 (백내장·시력교정)', defaultCode: '' },
+  { id: 'room_doc', label: '🏥 입원(1인실) · 진단서', defaultCode: '' },
+  { id: 'oriental', label: '🌿 한의원 (추나·약침)', defaultCode: '' },
   { id: 'obgyn', label: '🤰 산부인과 · 여성 · 난임', defaultCode: '' },
-  { id: 'surgery_etc', label: '📋 기타 수술 · 특수 치료재료', defaultCode: '' },
+  { id: 'surgery_etc', label: '📋 기타 수술 · 치료재료', defaultCode: '' },
 ];
 
 const POPULAR_TABS = [
@@ -575,7 +575,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
             <span class="font-extrabold text-xl tracking-tight text-white truncate">얼마케어</span>
             <span class="hidden sm:inline-block text-xs font-bold px-2 py-0.5 rounded-md bg-blue-500/20 text-sky-300 border border-sky-400/30 shrink-0">ulmacare.com</span>
           </div>
-          <p class="text-xs sm:text-sm text-slate-300 leading-tight mt-0.5 truncate">전국 비급여 진료비 동네 최저가 판독기</p>
+          <p class="text-xs sm:text-sm text-slate-300 leading-tight mt-0.5 truncate">병원 진료비 판독기</p>
         </div>
       </a>
       <div class="flex items-center gap-1.5 shrink-0">
@@ -1309,19 +1309,19 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
           const badgeText = h.signal === 'green' ? '평균 대비 ' + h.diffPct + '% 저렴' : h.signal === 'red' ? '평균 대비 +' + h.diffPct + '% 높음' : '평균 대비 ' + (h.diffPct >= 0 ? '+' : '') + h.diffPct + '%';
           const dispName = cleanHospitalName(h.yadm_nm);
           const naverUrl = 'https://map.naver.com/p/search/' + encodeURIComponent((h.sggu_nm || '') + ' ' + dispName);
-          return '<article class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border ' + (isCompared ? 'border-blue-500 ring-2 ring-blue-500/15' : 'border-slate-200/90') + ' flex flex-col justify-between gap-3.5">' +
-            '<div class="flex items-start justify-between gap-3">' +
-              '<div class="min-w-0">' +
-                '<div class="flex flex-wrap items-center gap-1.5">' +
-                  '<span class="text-xs sm:text-sm font-bold px-2.5 py-0.5 rounded-full border ' + badgeStyle + '">' + badgeText + '</span>' +
-                  '<span class="text-xs sm:text-sm text-slate-600 bg-slate-100 px-2 py-0.5 rounded font-medium">' + (h.cl_cd_nm || '병원') + '</span>' +
-                '</div>' +
-                '<h3 class="text-lg sm:text-xl font-extrabold text-slate-900 mt-2 leading-snug break-keep">' + dispName + '</h3>' +
-                '<div class="text-sm text-slate-600 mt-1">' + h.sido_nm + ' ' + h.sggu_nm + (h.yadm_npay_nm ? ' · ' + h.yadm_npay_nm : '') + '</div>' +
+          return '<article class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border ' + (isCompared ? 'border-blue-500 ring-2 ring-blue-500/15' : 'border-slate-200/90') + ' flex flex-col justify-between gap-3">' +
+            '<div class="space-y-2">' +
+              '<div class="flex flex-wrap items-center gap-1.5">' +
+                '<span class="text-xs sm:text-sm font-bold px-2.5 py-0.5 rounded-full border ' + badgeStyle + '">' + badgeText + '</span>' +
+                '<span class="text-xs sm:text-sm text-slate-600 bg-slate-100 px-2 py-0.5 rounded font-medium">' + (h.cl_cd_nm || '병원') + '</span>' +
               '</div>' +
-              '<div class="text-right shrink-0">' +
-                '<div class="text-xs sm:text-sm text-slate-500">1' + g.unit + ' 단가</div>' +
-                '<div class="text-xl sm:text-2xl font-extrabold text-slate-900 tabular-nums whitespace-nowrap">' + fmtWon(h.cur_amt) + '</div>' +
+              '<h3 class="text-base sm:text-[17px] font-extrabold text-slate-900 leading-snug break-words">' + dispName + '</h3>' +
+              '<div class="flex items-end justify-between gap-3 pt-0.5">' +
+                '<div class="text-xs sm:text-sm text-slate-500 min-w-0 leading-snug">' + h.sido_nm + ' ' + h.sggu_nm + (h.yadm_npay_nm ? '<div class="text-xs text-slate-400 mt-0.5">' + h.yadm_npay_nm + '</div>' : '') + '</div>' +
+                '<div class="text-right shrink-0">' +
+                  '<div class="text-xs text-slate-500">1' + g.unit + ' 단가</div>' +
+                  '<div class="text-lg sm:text-[19px] font-extrabold text-slate-900 tabular-nums whitespace-nowrap leading-tight">' + fmtWon(h.cur_amt) + '</div>' +
+                '</div>' +
               '</div>' +
             '</div>' +
             '<div class="pt-3 border-t border-slate-100 flex items-center justify-between text-sm sm:text-base">' +
