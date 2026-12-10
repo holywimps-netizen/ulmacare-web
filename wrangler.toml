@@ -1,0 +1,8 @@
+name = "ulmacare-web"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "ulmacare-db"
+database_id = "52766e53-653c-42bc-a69c-4545287dfbb4"
