@@ -38,11 +38,22 @@ const DEPT_LIST = [
   { id: 'mri', label: '🧲 MRI · 영상검사', defaultCode: 'HE1130000' },
   { id: 'checkup', label: '🩺 초음파 · 내시경 · 검사', defaultCode: 'EB4410000' },
   { id: 'vaccine', label: '💉 예방접종 (독감·대상포진)', defaultCode: '3Z5201118' },
-  { id: 'eye', label: '👁️ 안과 (백내장·시력교정)', defaultCode: '' },
-  { id: 'room_doc', label: '🏥 입원(1인실) · 진단서', defaultCode: '' },
-  { id: 'oriental', label: '🌿 한의원 (추나·약침)', defaultCode: '' },
-  { id: 'obgyn', label: '🤰 산부인과 · 여성 · 난임', defaultCode: '' },
-  { id: 'surgery_etc', label: '📋 기타 수술 · 치료재료', defaultCode: '' },
+  { id: 'eye', label: '👁️ 안과 (백내장·시력교정)', defaultCode: '2Z9610001' },
+  { id: 'room_doc', label: '🏥 입원(1인실) · 진단서', defaultCode: 'ABZ010001' },
+  { id: 'oriental', label: '🌿 한의원 (추나·약침)', defaultCode: '407100000' },
+  { id: 'obgyn', label: '🤰 산부인과 · 여성 · 난임', defaultCode: 'RZ5650000' },
+  { id: 'surgery_etc', label: '📋 기타 수술 · 치료재료', defaultCode: '1Z9230003' },
+];
+
+// 백그라운드 자동 선제 수집(Cron) 우선순위 대표 항목 & 주요 시·도
+const PREWARM_ITEMS = [
+  'MX1220000', 'HE1130000', 'UB0010051', '3Z5200303', '3Z5201118', 'EB4410000',
+  'ABZ010001', 'ABZ020001', '2Z9610001', '407100000', '490100000', 'MY1420000',
+  'RZ5650000', '1Z9230003',
+];
+const PREWARM_SIDOS = [
+  '110000', '310000', '210000', '220000', '230000', '250000', '240000',
+  '260000', '380000', '340000', '370000', '350000', '320000', '330000', '360000', '390000', '410000',
 ];
 
 const POPULAR_TABS = [
@@ -400,21 +411,29 @@ async function fetchAndCachePricesOnDemand(env, sidoCd, itemCd, sgguCd = '') {
     return { source: 'db_only', fetched: 0 };
   }
 
-  // 시·도 전체와 구 단위 모두 100건 고속 호출로 심평원 타임아웃 방지
+  // 50건 고속 우선 호출 -> 지연 시 30건 자동 재시도로 심평원 타임아웃 최소화
   const reqParams = {
     itemCd,
     sidoCd,
     pageNo: 1,
-    numOfRows: 100,
+    numOfRows: 50,
   };
   if (cleanSggu) reqParams.sgguCd = cleanSggu;
 
-  const apiRes = await callHiraApi(
+  let apiRes = await callHiraApi(
     'getNonPaymentItemHospList2',
     reqParams,
     env.HIRA_API_KEY,
-    15000
+    12000
   );
+  if (!apiRes.ok) {
+    apiRes = await callHiraApi(
+      'getNonPaymentItemHospList2',
+      { ...reqParams, numOfRows: 30 },
+      env.HIRA_API_KEY,
+      10000
+    );
+  }
 
   if (!apiRes.ok) {
     return { source: 'error', error: apiRes.error, fetched: 0 };
@@ -1752,5 +1771,46 @@ export default {
       renderAppHtml({ seoTitle, seoDesc, seoUrl: url.href, initialSido, initialItem }),
       { headers: { 'content-type': 'text/html; charset=utf-8' } }
     );
+  },
+
+  // Cloudflare Cron Trigger: 10분마다(또는 원하는 주기로) 아직 안 쌓인 인기 지역·진료를 3건씩 자동 선제 수집
+  async scheduled(event, env, ctx) {
+    if (!env.HIRA_API_KEY) return;
+    await ensureAllItemsLoaded(env);
+    await ensureCacheTable(env.DB);
+
+    const freshRows = await env.DB.prepare(
+      `SELECT cache_key FROM cache_log WHERE datetime(fetched_at) >= datetime('now', '-30 days')`
+    ).all();
+    const cachedSet = new Set((freshRows.results || []).map((r) => r.cache_key));
+
+    let done = 0;
+    const MAX_PER_RUN = 3;
+
+    // 1단계: 주요 14개 대표 진료 × 전국 17개 시·도 우선 채우기
+    for (const sidoCd of PREWARM_SIDOS) {
+      for (const itemCd of PREWARM_ITEMS) {
+        if (done >= MAX_PER_RUN) return;
+        const key = `${sidoCd}:${itemCd}`;
+        if (cachedSet.has(key)) continue;
+        await fetchAndCachePricesOnDemand(env, sidoCd, itemCd, '');
+        cachedSet.add(key);
+        done++;
+      }
+    }
+
+    // 2단계: 대표 항목이 다 채워지면 서울(110000) 기준 나머지 753개 항목을 조금씩 채우기
+    if (done < MAX_PER_RUN) {
+      const allItems = await env.DB.prepare('SELECT npay_cd FROM items ORDER BY is_popular DESC, npay_cd ASC').all();
+      for (const row of (allItems.results || [])) {
+        if (done >= MAX_PER_RUN) return;
+        if (isParentHeaderCode(row.npay_cd)) continue;
+        const key = `110000:${row.npay_cd}`;
+        if (cachedSet.has(key)) continue;
+        await fetchAndCachePricesOnDemand(env, '110000', row.npay_cd, '');
+        cachedSet.add(key);
+        done++;
+      }
+    }
   },
 };
