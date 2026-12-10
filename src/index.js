@@ -314,7 +314,7 @@ async function fetchAndCachePricesOnDemand(env, sidoCd, itemCd) {
 
   const apiRes = await callHiraApi(
     'getNonPaymentItemHospList2',
-    { itemCd, sidoCd, pageNo: 1, numOfRows: 60 },
+    { itemCd, sidoCd, pageNo: 1, numOfRows: 100 },
     env.HIRA_API_KEY,
     14000
   );
@@ -588,10 +588,11 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
             <i data-lucide="bot" class="w-4 h-4"></i>
           </div>
           <div class="min-w-0 flex-1">
-            <div class="flex flex-wrap items-center gap-1.5 mb-1">
-              <span class="text-[11px] font-bold text-blue-700 bg-blue-100 px-2 py-0.5 rounded-md">AI 1줄 쉽게 풀이</span>
-              <span id="aiOfficialName" class="text-[11px] font-semibold text-slate-500 break-all"></span>
+            <div class="flex flex-wrap items-center gap-1.5 mb-1.5">
+              <span id="aiBadgeLabel" class="text-[11px] font-extrabold text-blue-700 bg-blue-100 px-2.5 py-0.5 rounded-md">AI 쉽게 풀이</span>
+              <span id="aiCodeTag" class="text-[10px] font-semibold text-slate-400"></span>
             </div>
+            <h3 id="aiOfficialName" class="text-xs font-extrabold text-blue-900 mb-1 leading-snug"></h3>
             <p id="aiSummary" class="text-sm font-semibold text-slate-900 leading-relaxed"></p>
             <p id="aiTip" class="text-xs text-slate-600 mt-1.5 leading-relaxed"></p>
           </div>
@@ -901,7 +902,11 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
       const d = state.data;
       if (!d) return;
       const g = d.guide;
-      document.getElementById('aiOfficialName').textContent = d.item ? (d.item.npay_kor_nm + ' [' + d.item.npay_cd + ']') : '';
+      const matchedTab = POPULAR_TABS.find((t) => d.item?.item_slug === t.slug);
+      const shortCat = matchedTab ? matchedTab.label : ((d.item?.npay_kor_nm || '').split('/')[0].slice(0, 14) || '비급여');
+      document.getElementById('aiBadgeLabel').textContent = shortCat + ' · AI 쉽게 풀이';
+      document.getElementById('aiCodeTag').textContent = d.item?.npay_cd ? ('코드 ' + d.item.npay_cd) : '';
+      document.getElementById('aiOfficialName').textContent = d.item ? d.item.npay_kor_nm : '';
       document.getElementById('aiSummary').textContent = g.summary;
       document.getElementById('aiTip').textContent = '💡 ' + g.tip;
 
@@ -984,7 +989,16 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
         const visibleList = filtered.slice(0, state.visibleCount);
         const remaining = filtered.length - visibleList.length;
 
-        listEl.innerHTML = visibleList.map((h) => {
+        const lowCountNotice = (state.sggu !== 'ALL' && baseHospitals.length < 3 && (d.hospitals || []).length > baseHospitals.length)
+          ? '<div class="md:col-span-2 bg-blue-50/80 border border-blue-200 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">' +
+              '<span class="text-slate-700"><strong>' + state.sggu + '</strong>에는 이 세부 항목 공개 병원이 <strong>' + baseHospitals.length + '곳</strong>뿐이에요.</span>' +
+              '<button type="button" id="expandToSidoBtn" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shrink-0">' +
+                d.sidoName + ' 전체 ' + (d.hospitals || []).length + '곳과 비교하기' +
+              '</button>' +
+            '</div>'
+          : '';
+
+        listEl.innerHTML = lowCountNotice + visibleList.map((h) => {
           const isCompared = state.compareIds.includes(h.ykiho);
           const badgeStyle = h.signal === 'green' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : h.signal === 'red' ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-amber-50 text-amber-800 border-amber-200';
           const badgeText = h.signal === 'green' ? '평균 대비 ' + h.diffPct + '% 저렴' : h.signal === 'red' ? '평균 대비 +' + h.diffPct + '% 높음' : '평균 대비 ' + (h.diffPct >= 0 ? '+' : '') + h.diffPct + '%';
@@ -1026,6 +1040,15 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
           loadMoreWrap.classList.add('hidden');
         }
 
+        const expandBtn = document.getElementById('expandToSidoBtn');
+        if (expandBtn) {
+          expandBtn.addEventListener('click', () => {
+            state.sggu = 'ALL';
+            document.getElementById('sgguSelect').value = 'ALL';
+            state.visibleCount = PAGE_SIZE;
+            renderPrices();
+          });
+        }
         listEl.querySelectorAll('button[data-compare]').forEach((btn) => {
           btn.addEventListener('click', () => {
             const id = btn.getAttribute('data-compare');
