@@ -562,10 +562,21 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
         </select>
 
         <div class="relative sm:col-span-6">
-          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <button id="itemSearchBtn" type="button" aria-label="항목 검색 실행"
+            class="absolute left-1.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-blue-600 hover:bg-blue-50 transition">
+            <i data-lucide="search" class="w-4 h-4"></i>
+          </button>
           <input id="itemSearchInput" type="text" autocomplete="off"
-            placeholder="전체 753개 항목 검색 (예: 도수, MRI, 임플란트, 라식, 체외충격파)"
-            class="w-full h-11 pl-9 pr-3 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500" />
+            placeholder="전체 753개 항목 검색 (예: 도수, MRI, 임플란트, 라식)"
+            class="w-full h-11 pl-10 pr-24 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500" />
+          <button id="itemSearchClearBtn" type="button" aria-label="검색어 지우기"
+            class="hidden absolute right-14 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-600 text-xs font-bold flex items-center justify-center transition">
+            ✕
+          </button>
+          <button id="itemSearchSubmitBtn" type="button"
+            class="absolute right-1.5 top-1/2 -translate-y-1/2 px-2.5 h-8 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition">
+            조회
+          </button>
           <div id="itemSearchDropdown"
             class="hidden absolute left-0 right-0 top-12 z-30 bg-white rounded-xl border border-slate-200 shadow-xl overflow-hidden max-h-64 overflow-y-auto">
           </div>
@@ -1070,18 +1081,62 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
       if (window.lucide) window.lucide.createIcons();
     }
 
-    // All 753-Item Autocomplete Search
+    // All 753-Item Autocomplete Search (Click dropdown + Enter + Search button)
     const itemInput = document.getElementById('itemSearchInput');
     const itemDropdown = document.getElementById('itemSearchDropdown');
-    itemInput.addEventListener('input', (e) => {
-      const q = e.target.value.trim().toLowerCase();
-      if (!q || !state.meta) { itemDropdown.classList.add('hidden'); return; }
-      const matches = (state.meta.items || [])
+    const itemClearBtn = document.getElementById('itemSearchClearBtn');
+
+    function syncClearBtn() {
+      if (itemInput.value.trim()) itemClearBtn.classList.remove('hidden');
+      else itemClearBtn.classList.add('hidden');
+    }
+
+    itemClearBtn.addEventListener('click', () => {
+      itemInput.value = '';
+      syncClearBtn();
+      itemDropdown.classList.add('hidden');
+      itemInput.focus();
+    });
+
+    function getItemMatches(query) {
+      const q = (query || '').trim().toLowerCase();
+      if (!q || !state.meta) return [];
+      return (state.meta.items || [])
         .filter((it) => (it.npay_kor_nm + ' ' + (it.display_nm || '')).toLowerCase().includes(q))
         .slice(0, 12);
+    }
+
+    function applySelectedItem(code, name) {
+      state.item = code;
+      state.activeCatSlug = 'all';
+      state.sggu = 'ALL';
+      state.visibleCount = PAGE_SIZE;
+      itemInput.value = name;
+      syncClearBtn();
+      itemDropdown.classList.add('hidden');
+      renderPopularChips();
+      renderItemSelect(false);
+      loadPrices();
+    }
+
+    function triggerFirstItemMatch() {
+      const matches = getItemMatches(itemInput.value);
+      if (matches.length) {
+        applySelectedItem(matches[0].npay_cd, matches[0].npay_kor_nm);
+      } else if (itemInput.value.trim()) {
+        showToast('일치하는 비급여 항목이 없습니다.');
+      }
+    }
+
+    itemInput.addEventListener('focus', () => { itemInput.select(); });
+    itemInput.addEventListener('input', (e) => {
+      syncClearBtn();
+      const q = e.target.value.trim();
+      if (!q || !state.meta) { itemDropdown.classList.add('hidden'); return; }
+      const matches = getItemMatches(q);
       itemDropdown.innerHTML = matches.length
         ? matches.map((m) =>
-            '<button type="button" data-code="' + m.npay_cd + '" data-slug="' + (m.item_slug || 'etc') + '" data-nm="' + m.npay_kor_nm.replace(/"/g, '&quot;') + '" ' +
+            '<button type="button" data-code="' + m.npay_cd + '" data-nm="' + m.npay_kor_nm.replace(/"/g, '&quot;') + '" ' +
             'class="w-full text-left px-3.5 py-2.5 text-xs hover:bg-blue-50 border-b border-slate-100 last:border-0 font-bold text-slate-800 flex items-center justify-between gap-2">' +
             '<span class="truncate">' + m.npay_kor_nm + '</span>' +
             '<span class="text-[10px] text-slate-400 shrink-0">' + m.npay_cd + '</span></button>'
@@ -1089,18 +1144,19 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
         : '<div class="px-3.5 py-3 text-xs text-slate-400">일치하는 비급여 항목이 없습니다.</div>';
       itemDropdown.querySelectorAll('button[data-code]').forEach((b) => {
         b.addEventListener('click', () => {
-          state.item = b.getAttribute('data-code');
-          state.activeCatSlug = 'all';
-          state.sggu = 'ALL';
-          itemInput.value = b.getAttribute('data-nm');
-          itemDropdown.classList.add('hidden');
-          renderPopularChips();
-          renderItemSelect(false);
-          loadPrices();
+          applySelectedItem(b.getAttribute('data-code'), b.getAttribute('data-nm'));
         });
       });
       itemDropdown.classList.remove('hidden');
     });
+    itemInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        triggerFirstItemMatch();
+      }
+    });
+    document.getElementById('itemSearchBtn').addEventListener('click', triggerFirstItemMatch);
+    document.getElementById('itemSearchSubmitBtn').addEventListener('click', triggerFirstItemMatch);
     document.addEventListener('click', (e) => {
       if (!itemInput.contains(e.target) && !itemDropdown.contains(e.target)) itemDropdown.classList.add('hidden');
     });
