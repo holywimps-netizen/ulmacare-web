@@ -646,7 +646,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
           <span>전국 비급여 진료비 10초 조회</span>
         </h2>
         <span id="cacheStatusBadge" class="text-xs sm:text-sm font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full">
-          심평원 공식 데이터 · 실시간 연동
+          심평원 공식 자료 · 실시간 조회
         </span>
       </div>
 
@@ -1031,7 +1031,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
 
       document.getElementById('liveProofBadge').textContent =
         '심평원 공식 · ' + (meta.items?.length || 0).toLocaleString('ko-KR') + '개 항목 · ' +
-        (meta.totals?.hospitals || 0).toLocaleString('ko-KR') + '개 병원 캐시됨';
+        (meta.totals?.hospitals || 0).toLocaleString('ko-KR') + '개 병원 등록';
 
       const items = meta.items || [];
       if (state.item) {
@@ -1158,10 +1158,10 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
 
         const badge = document.getElementById('cacheStatusBadge');
         if (data.source === 'live') {
-          badge.textContent = '🌐 심평원 실시간 수집 완료 · D1 자동 저장됨';
+          badge.textContent = '🌐 방금 최신 자료 반영 · 심평원 공식';
           badge.className = 'text-xs sm:text-sm font-bold text-blue-700 bg-blue-50 px-3 py-1 rounded-full';
         } else if (data.source === 'cache') {
-          badge.textContent = '⚡ D1 캐시 즉시 조회 · 심평원 공식';
+          badge.textContent = '⚡ 즉시 조회 · 심평원 공식 자료';
           badge.className = 'text-xs sm:text-sm font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full';
         } else if (data.source === 'error') {
           badge.textContent = '⚠️ 심평원 서버 잠시 혼잡';
