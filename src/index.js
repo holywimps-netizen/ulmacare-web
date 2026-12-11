@@ -1,5 +1,5 @@
 /**
- * 얼마케어 (ulmacare.com) v4.1.2 — 애드센스·검색 유입 완성판: 실전 진료비 절약 가이드 6편(/guides + /guides/{slug}) + Article JSON-LD + 홈 가이드 카드 + 사이트맵 자동 반영
+ * 얼마케어 (ulmacare.com) v4.2 — 애드센스·검색 유입 완성판: 실전 진료비 절약 가이드 6편(/guides + /guides/{slug}) + Article JSON-LD + 홈 가이드 카드 + 사이트맵 자동 반영
  * - ①~④ 번호 제거: 상단 통합 검색창 + 지역(시·도/구) + 인기 6개 원터치 칩 + '진료과 전체(753)' 접기/펼치기
  * - 인기 6대 항목별 '쉬운 대표 옵션 칩' 3~6개 즉시 노출 (지르코니아/PFM, 허리/목/무릎 MRI, 싱그릭스/스카이조스터 등)
  * - 총치료비 계산기 기본 1줄 요약 바(횟수 조절 ▾) + AI 쉽게 풀이 기본 1줄(자세히 ▾) -> 모바일에서 첫 병원 카드 즉시 도달
@@ -373,7 +373,7 @@ async function callHiraApi(operation, params, apiKey, timeoutMs = 13000) {
     try {
       const res = await fetch(url, {
         signal: controller.signal,
-        headers: { 'User-Agent': 'UlmaCare/4.1.2 (Cloudflare Workers)' },
+        headers: { 'User-Agent': 'UlmaCare/4.2 (Cloudflare Workers)' },
       });
       clearTimeout(timer);
       if (!res.ok) {
@@ -1994,6 +1994,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       visibleCount: PAGE_SIZE,
       userInteracted: Boolean(INIT_ITEM || INIT_HOSPITAL_YKIHO),
       deptPickerOpen: false,
+      pendingSubSelect: false,
       mode: INIT_HOSPITAL_YKIHO ? 'hospital' : 'item',
       hospSearchList: [],
       hospDetail: null,
@@ -2037,7 +2038,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
     }
 
     function buildCleanStatePath() {
-      const popTab = POPULAR_TABS.find((t) => t.defaultCode === state.item);
+      const popTab = POPULAR_TABS.find((t) => t.defaultCode === state.item || ('ALL:' + t.slug) === state.item);
       const sidoObj = SIDO_LIST.find((s) => s.cd === state.sido);
       if (popTab && sidoObj && sidoObj.slug) {
         let p = '/price/' + popTab.slug + '/' + sidoObj.slug;
@@ -2372,16 +2373,11 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
           state.userInteracted = true;
           state.activeCatSlug = slug;
           state.activeDept = tab.dept;
-          state.item = tab.defaultCode;
-          state.compareIds = [];
-          state.visibleCount = PAGE_SIZE;
+          state.pendingSubSelect = true;
           itemInput.value = '';
           syncClearBtn();
           renderPopularChips();
-          renderQuickOptions();
-          renderDeptSelect();
-          renderItemSelect(false);
-          loadPrices(true);
+          renderQuickOptions(true);
         });
       });
       const toggleBtn = document.getElementById('toggleDeptPickerBtn');
@@ -2391,14 +2387,14 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
     }
 
     const SUB_TITLES = {
-      dosu: '도수·통증 세부 치료 선택',
-      mri: 'MRI 촬영 부위 선택',
-      implant: '임플란트 보철 재료 선택',
-      shingles: '대상포진 백신 종류 선택',
-      flu: '독감(백신) 제품 종류 선택',
-      ultrasound: '초음파 검사 부위 선택',
+      dosu: '도수·통증 세부 치료를 선택해 주세요',
+      mri: 'MRI 촬영 부위를 선택해 주세요',
+      implant: '임플란트 보철 재료를 선택해 주세요',
+      shingles: '대상포진 백신 종류를 선택해 주세요',
+      flu: '독감(백신) 제품 종류를 선택해 주세요',
+      ultrasound: '초음파 검사 부위를 선택해 주세요',
     };
-    function renderQuickOptions() {
+    function renderQuickOptions(highlight = false) {
       const wrap = document.getElementById('quickOptionsWrap');
       const listEl = document.getElementById('quickOptionsList');
       const titleEl = document.getElementById('quickOptionsTitle');
@@ -2408,23 +2404,43 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
         return;
       }
       wrap.classList.remove('hidden');
-      if (titleEl) titleEl.textContent = SUB_TITLES[tab.slug] || (tab.label + ' 세부 종류 선택');
+      wrap.className = state.pendingSubSelect
+        ? 'rounded-xl bg-blue-50/90 border-2 border-blue-400 px-3 py-2.5 space-y-2 transition-all'
+        : 'rounded-xl bg-slate-50 border border-slate-200/90 px-3 py-2 space-y-1.5 transition-all';
+      if (highlight) {
+        wrap.classList.remove('result-flash');
+        void wrap.offsetWidth;
+        wrap.classList.add('result-flash');
+      }
+      if (titleEl) {
+        const baseTitle = SUB_TITLES[tab.slug] || (tab.label + ' 세부 종류를 선택해 주세요');
+        titleEl.textContent = state.pendingSubSelect
+          ? (baseTitle + ' (잘 모르시면 "전체 보기")')
+          : baseTitle.replace('를 선택해 주세요', ' 선택').replace('을 선택해 주세요', ' 선택');
+      }
+      const allCode = 'ALL:' + tab.slug;
+      const allActive = !state.pendingSubSelect && state.item === allCode;
+      const allBtnHtml = '<button type="button" data-opt-code="' + allCode + '" class="px-2.5 py-1 rounded-lg text-xs font-extrabold border shrink-0 transition ' +
+        (allActive ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-blue-50 text-blue-800 border-blue-300 hover:bg-blue-100') + '">' +
+        (allActive ? '✓ ' : '') + '전체 보기</button>';
+
       const optsHtml = tab.quickOptions.map((opt) => {
-        const active = state.item === opt.code;
+        const active = !state.pendingSubSelect && state.item === opt.code;
         return '<button type="button" data-opt-code="' + opt.code + '" class="px-2.5 py-1 rounded-lg text-xs font-bold border shrink-0 transition ' +
           (active ? 'bg-blue-100 text-blue-800 border-blue-500 ring-1 ring-blue-500/30' : 'bg-white text-slate-700 border-slate-300 hover:border-blue-300 hover:text-blue-700') + '">' +
           (active ? '✓ ' : '') + opt.label + '</button>';
       }).join('');
       const moreHtml = '<button type="button" id="quickMoreBtn" class="px-2.5 py-1 rounded-lg text-xs font-bold border border-dashed border-blue-300 bg-white text-blue-700 shrink-0 hover:bg-blue-50 transition">+ 다른 세부항목</button>';
-      listEl.innerHTML = optsHtml + moreHtml;
+      listEl.innerHTML = allBtnHtml + optsHtml + moreHtml;
 
       listEl.querySelectorAll('button[data-opt-code]').forEach((b) => {
         b.addEventListener('click', () => {
           state.userInteracted = true;
+          state.pendingSubSelect = false;
           state.item = b.getAttribute('data-opt-code');
           state.compareIds = [];
           state.visibleCount = PAGE_SIZE;
-          renderQuickOptions();
+          renderQuickOptions(false);
           renderItemSelect(false);
           loadPrices(true);
         });
@@ -2567,7 +2583,14 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       };
 
       const regionTitle = (state.sggu === 'ALL' || isFallback) ? (d.sidoName + ' 전체') : (d.sidoName + ' ' + (state.sgguName || ''));
-      document.getElementById('statsTitle').textContent = regionTitle + ' 시세 분포';
+      let currentItemShort = '';
+      if (d.isGroupAll) {
+        currentItemShort = (matchedTab ? matchedTab.label : shortCat) + ' 전체';
+      } else {
+        const qOpt = matchedTab?.quickOptions?.find((q) => q.code === d.item?.npay_cd);
+        currentItemShort = qOpt ? ((matchedTab.label === qOpt.label) ? qOpt.label : (matchedTab.label + ' · ' + qOpt.label)) : formatReadableItemName(d.item?.npay_kor_nm || '');
+      }
+      document.getElementById('statsTitle').textContent = regionTitle + (currentItemShort ? (' · ' + currentItemShort) : '') + ' 시세';
       document.getElementById('statsSubtitle').textContent = baseHospitals.length + '곳 기준 · 1' + g.unit + ' 단가';
       document.getElementById('priceSpread').textContent = amts.length ? ('최대 ' + fmtWon(s.max - s.min) + ' 차이') : '-';
       document.getElementById('minPriceVal').textContent = amts.length ? fmtWon(s.min) : '-';
@@ -2647,6 +2670,11 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
         const remaining = filtered.length - visibleList.length;
 
         let noticeHtml = '';
+        if (d.isGroupAll) {
+          noticeHtml += '<div class="md:col-span-2 bg-blue-50/80 border border-blue-200 rounded-2xl px-4 py-2.5 text-xs sm:text-sm text-blue-950">' +
+            '💡 <strong>전체 보기 모드</strong>: 주요 세부 항목을 함께 보여드려요. 각 병원 카드의 파란 태그로 세부 항목을 확인하세요.' +
+          '</div>';
+        }
         if (isFallback && state.sggu !== 'ALL') {
           noticeHtml = '<div class="md:col-span-2 bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">' +
             '<span class="text-amber-950"><strong>' + (state.sgguName || '선택한 지역') + '</strong>에 이 항목 공개 병원이 없어 <strong>' + d.sidoName + ' 전체 ' + baseHospitals.length + '곳</strong> 시세를 대신 보여드려요.</span>' +
@@ -2675,6 +2703,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
               '<div class="flex items-center gap-1.5 min-w-0">' +
                 '<span class="text-xs font-bold px-2 py-0.5 rounded-full border shrink-0 ' + badgeStyle + '">' + badgeText + '</span>' +
                 '<span class="text-xs text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded font-medium shrink-0">' + (h.cl_cd_nm || '병원') + '</span>' +
+                (d.isGroupAll && h.item_short_label ? '<span class="text-xs font-bold text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded truncate">' + h.item_short_label + '</span>' : '') +
               '</div>' +
               '<div class="text-right shrink-0">' +
                 '<div class="flex items-baseline justify-end gap-1">' +
@@ -2804,6 +2833,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
 
     function applySelectedItem(code, name) {
       state.userInteracted = true;
+      state.pendingSubSelect = false;
       state.item = code;
       const byQuick = POPULAR_TABS.find((t) => t.quickOptions.some((q) => q.code === code));
       const found = (state.meta?.items || []).find((i) => i.npay_cd === code);
@@ -3434,6 +3464,97 @@ export default {
       const cleanSggu = sgguParam && sgguParam !== 'ALL' ? sgguParam : '';
       const itemCd = url.searchParams.get('item') || '';
       const sidoObj = SIDO_LIST.find((s) => s.cd === sidoCd) || SIDO_LIST[0];
+
+      // 카테고리 '전체 보기' (ALL:mri, ALL:implant, ALL:shingles, ALL:flu, ALL:ultrasound, ALL:dosu)
+      if (itemCd.startsWith('ALL:')) {
+        const gSlug = itemCd.slice(4);
+        const tab = POPULAR_TABS.find((t) => t.slug === gSlug);
+        if (tab && tab.quickOptions && tab.quickOptions.length) {
+          const codes = tab.quickOptions.map((q) => q.code);
+          const labelByCode = Object.fromEntries(tab.quickOptions.map((q) => [q.code, q.label]));
+          const ph = codes.map(() => '?').join(',');
+          let source = 'cache';
+          let apiError = '';
+          let fallbackUsed = false;
+
+          const queryAllSido = async () => (await env.DB.prepare(
+            `SELECT h.ykiho, h.yadm_nm, h.cl_cd_nm, h.sido_cd, h.sido_nm, h.sggu_cd, h.sggu_nm, p.npay_cd, p.cur_amt, p.yadm_npay_nm
+             FROM prices p JOIN hospitals h ON p.ykiho = h.ykiho
+             WHERE p.npay_cd IN (${ph}) AND h.sido_cd = ? AND p.cur_amt > 0
+             ORDER BY p.cur_amt ASC LIMIT 400`
+          ).bind(...codes, sidoObj.cd).all()).results || [];
+
+          let rows = [];
+          if (cleanSggu) {
+            rows = (await env.DB.prepare(
+              `SELECT h.ykiho, h.yadm_nm, h.cl_cd_nm, h.sido_cd, h.sido_nm, h.sggu_cd, h.sggu_nm, p.npay_cd, p.cur_amt, p.yadm_npay_nm
+               FROM prices p JOIN hospitals h ON p.ykiho = h.ykiho
+               WHERE p.npay_cd IN (${ph}) AND h.sido_cd = ? AND h.sggu_cd = ? AND p.cur_amt > 0
+               ORDER BY p.cur_amt ASC LIMIT 300`
+            ).bind(...codes, sidoObj.cd, cleanSggu).all()).results || [];
+            if (!rows.length) {
+              const liveRes = await fetchAndCachePricesOnDemand(env, sidoObj.cd, tab.defaultCode, cleanSggu, '');
+              source = liveRes.source;
+              apiError = liveRes.error || '';
+              rows = (await env.DB.prepare(
+                `SELECT h.ykiho, h.yadm_nm, h.cl_cd_nm, h.sido_cd, h.sido_nm, h.sggu_cd, h.sggu_nm, p.npay_cd, p.cur_amt, p.yadm_npay_nm
+                 FROM prices p JOIN hospitals h ON p.ykiho = h.ykiho
+                 WHERE p.npay_cd IN (${ph}) AND h.sido_cd = ? AND h.sggu_cd = ? AND p.cur_amt > 0
+                 ORDER BY p.cur_amt ASC LIMIT 300`
+              ).bind(...codes, sidoObj.cd, cleanSggu).all()).results || [];
+            }
+            if (!rows.length) {
+              rows = await queryAllSido();
+              if (rows.length) fallbackUsed = true;
+            }
+          } else {
+            rows = await queryAllSido();
+            if (!rows.length) {
+              const liveRes = await fetchAndCachePricesOnDemand(env, sidoObj.cd, tab.defaultCode, '', '');
+              source = liveRes.source;
+              apiError = liveRes.error || '';
+              rows = await queryAllSido();
+            }
+          }
+
+          const totalSidoRow = await env.DB.prepare(
+            `SELECT COUNT(*) AS cnt FROM prices p JOIN hospitals h ON p.ykiho = h.ykiho
+             WHERE p.npay_cd IN (${ph}) AND h.sido_cd = ? AND p.cur_amt > 0`
+          ).bind(...codes, sidoObj.cd).first();
+
+          const sgguRows = await env.DB.prepare(
+            `SELECT DISTINCT sggu_cd AS cd, sggu_nm AS nm
+             FROM hospitals
+             WHERE sido_cd = ? AND sggu_cd != '' AND sggu_cd != '000000' AND sggu_nm != '' AND sggu_nm != '전체'
+             ORDER BY sggu_nm ASC`
+          ).bind(sidoObj.cd).all();
+
+          const tagged = rows.map((r) => ({ ...r, item_short_label: labelByCode[r.npay_cd] || '' }));
+          const synthItem = {
+            npay_cd: itemCd,
+            item_slug: tab.slug,
+            npay_kor_nm: `${tab.label} 주요 ${tab.quickOptions.length}종 통합`,
+            ai_summary: tab.summary,
+            ai_tip: tab.tip,
+            unit: tab.unit,
+            default_qty: tab.defaultQty,
+          };
+          return jsonRes({
+            source,
+            apiError,
+            fallbackUsed,
+            isGroupAll: true,
+            sidoCd: sidoObj.cd,
+            sidoName: sidoObj.nm,
+            sgguCd: cleanSggu || 'ALL',
+            totalSidoCount: totalSidoRow?.cnt || tagged.length,
+            sgguList: sgguRows.results || [],
+            item: synthItem,
+            guide: getGuideForItem(synthItem),
+            hospitals: tagged,
+          }, 200, source === 'error' ? 0 : 120);
+        }
+      }
 
       let source = 'cache';
       let apiError = '';
