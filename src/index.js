@@ -1,10 +1,11 @@
 /**
- * 얼마케어 (ulmacare.com) v3.5 — 시니어 친화 큰 글씨 + 진료과별 2단계 찾아보기 + 일상어 검색
- * - Hero H1 크기 유지, 나머지 모든 UI·본문·가격·버튼 글자 크기 대폭 확대 (스마트폰 가독성 강화)
- * - 753개 전체 비급여 항목을 일반인이 바로 알아보는 10개 진료과·목적별로 자동 분류
- * - 일상어(허리, 무릎, 이빨, 눈, 1인실, 서류 등) 동의어 검색 지원
- * - 시·도(100건 고속) + 시·군·구(sgguCd 100건) 온디맨드 D1 30일 자동 캐싱 (시간 초과 방지)
- * - 낮은/높은 가격순 원클릭 정렬, 결과 내 공유 버튼, 상단 이용 팁 모달(앱 실행 시 설치 버튼 숨김)
+ * 얼마케어 (ulmacare.com) v3.7 — 원바(One-Bar) 통합 검색 UX + 쉬운 옵션 칩 + 의원급(clCd/sgguCd) Cron 보강 + 0건 시·도 폴백 + URL 상태 동기화
+ * - ①~④ 번호 제거: 상단 통합 검색창 + 지역(시·도/구) + 인기 6개 원터치 칩 + '진료과 전체(753)' 접기/펼치기
+ * - 인기 6대 항목별 '쉬운 대표 옵션 칩' 3~6개 즉시 노출 (지르코니아/PFM, 허리/목/무릎 MRI, 싱그릭스/스카이조스터 등)
+ * - 총치료비 계산기 기본 1줄 요약 바(횟수 조절 ▾) + AI 쉽게 풀이 기본 1줄(자세히 ▾) -> 모바일에서 첫 병원 카드 즉시 도달
+ * - 특정 구 조회 시 0건이면 자동으로 시·도 전체 시세 폴백 안내 (빈 화면 이탈 방지)
+ * - 선택 항목·시·도·구 상태를 URL(/sido/item?sggu=...)에 자동 반영 (공유·SEO 최적화, 첫 홈 진입은 ulmacare.com 유지)
+ * - Cloudflare Cron(10분)에서 17개 시·도 + 대도시 의원(clCd=31)·치과의원(clCd=51) + 주요 구(sgguCd)까지 안전하게 순환 수집
  */
 
 const HIRA_HOSTS = [
@@ -35,7 +36,7 @@ const SIDO_LIST = [
 const DEPT_LIST = [
   { id: 'ortho', label: '🦴 뼈·관절·통증 (정형외과)', defaultCode: 'MX1220000' },
   { id: 'dental', label: '🦷 치과 (임플란트·크라운)', defaultCode: 'UB0010051' },
-  { id: 'mri', label: '🧲 MRI · 영상검사', defaultCode: 'HE1130000' },
+  { id: 'mri', label: '🧲 MRI · 영상검사', defaultCode: 'HE1110000' },
   { id: 'checkup', label: '🩺 초음파 · 내시경 · 검사', defaultCode: 'EB4410000' },
   { id: 'vaccine', label: '💉 예방접종 (독감·대상포진)', defaultCode: '3Z5201118' },
   { id: 'eye', label: '👁️ 안과 (백내장·시력교정)', defaultCode: '2Z9610001' },
@@ -45,17 +46,7 @@ const DEPT_LIST = [
   { id: 'surgery_etc', label: '📋 기타 수술 · 치료재료', defaultCode: '1Z9230003' },
 ];
 
-// 백그라운드 자동 선제 수집(Cron) 우선순위 대표 항목 & 주요 시·도
-const PREWARM_ITEMS = [
-  'MX1220000', 'HE1130000', 'UB0010051', '3Z5200303', '3Z5201118', 'EB4410000',
-  'ABZ010001', 'ABZ020001', '2Z9610001', '407100000', '490100000', 'MY1420000',
-  'RZ5650000', '1Z9230003',
-];
-const PREWARM_SIDOS = [
-  '110000', '310000', '210000', '220000', '230000', '250000', '240000',
-  '260000', '380000', '340000', '370000', '350000', '320000', '330000', '360000', '390000', '410000',
-];
-
+// 인기 6대 카테고리별 일반인 쉬운 대표 옵션 칩 (실제 심평원 말단 코드 검증 완료)
 const POPULAR_TABS = [
   {
     slug: 'dosu',
@@ -69,6 +60,12 @@ const POPULAR_TABS = [
     presets: [1, 5, 10, 15],
     summary: '치료사가 손으로 굳은 관절·근육과 체형을 교정해 통증을 줄이는 대표적인 비급여 재활 치료예요.',
     tip: '병원마다 1회 기준 시간(30분~60분)과 실손보험 적용 기준이 다르니 방문 전 확인하세요.',
+    quickOptions: [
+      { code: 'MX1220000', label: '도수치료' },
+      { code: 'SZ0840000', label: '체외충격파' },
+      { code: 'MY1420000', label: '관절 증식치료' },
+      { code: 'MY1430000', label: '척추 증식치료' },
+    ],
   },
   {
     slug: 'mri',
@@ -82,6 +79,14 @@ const POPULAR_TABS = [
     presets: [1, 2, 3],
     summary: '방사선 노출 없이 자기장으로 뇌·척추·관절 내부를 정밀하게 촬영하는 비급여 영상 검사예요.',
     tip: '조영제 포함 여부와 3.0T 고해상도 장비 여부에 따라 비용이 크게 달라져요.',
+    quickOptions: [
+      { code: 'HE1110000', label: '허리(요천추)' },
+      { code: 'HE1090000', label: '목(경추)' },
+      { code: 'HE1200000', label: '무릎' },
+      { code: 'HE1150000', label: '어깨' },
+      { code: 'HE1010001', label: '뇌' },
+      { code: 'HE1130000', label: '전척추' },
+    ],
   },
   {
     slug: 'implant',
@@ -95,6 +100,13 @@ const POPULAR_TABS = [
     presets: [1, 2, 4, 6],
     summary: '상실된 치아 자리에 인공 치근을 심고 보철물을 올려 치아 기능을 회복하는 치과 비급여 시술이에요.',
     tip: '보철물 재질(지르코니아·PFM 등)과 뼈이식(골이식) 포함 여부를 반드시 함께 비교하세요.',
+    quickOptions: [
+      { code: 'UB0010051', label: '지르코니아(인기)' },
+      { code: 'UB0010012', label: 'PFM' },
+      { code: 'UB0010041', label: '올세라믹' },
+      { code: 'UB0010011', label: '메탈' },
+      { code: 'UB0010021', label: '골드' },
+    ],
   },
   {
     slug: 'shingles',
@@ -108,6 +120,11 @@ const POPULAR_TABS = [
     presets: [1, 2],
     summary: '면역력이 떨어질 때 발병하는 대상포진과 신경통을 예방하기 위한 비급여 예방접종이에요.',
     tip: '생백신(1회)과 사백신/싱그릭스(2회)에 따라 총 접종 비용이 다르니 백신 종류를 확인하세요.',
+    quickOptions: [
+      { code: '3Z5200303', label: '싱그릭스 (2회)' },
+      { code: '3Z5200301', label: '스카이조스터 (1회)' },
+      { code: '3Z5200302', label: '조스타박스 (1회)' },
+    ],
   },
   {
     slug: 'flu',
@@ -121,6 +138,12 @@ const POPULAR_TABS = [
     presets: [1, 2, 3, 4],
     summary: '계절성 A형·B형 독감 바이러스를 예방하기 위해 매년 접종하는 비급여 예방백신이에요.',
     tip: '국산·수입 백신 종류와 소아·어르신 국가 무료접종 대상 여부를 먼저 확인해 보세요.',
+    quickOptions: [
+      { code: '3Z5201118', label: '스카이셀플루' },
+      { code: '3Z5201115', label: '지씨플루' },
+      { code: '3Z5201124', label: '박씨그리프' },
+      { code: '3Z5201119', label: '일양플루' },
+    ],
   },
   {
     slug: 'ultrasound',
@@ -134,10 +157,38 @@ const POPULAR_TABS = [
     presets: [1, 2],
     summary: '인체에 무해한 초음파로 복부·갑상선·관절 등 내부 장기와 조직을 실시간으로 확인하는 검사예요.',
     tip: '질환 의심 소견이 있으면 건강보험(급여) 적용이 가능할 수 있으니 진료 시 문의하세요.',
+    quickOptions: [
+      { code: 'EB4410000', label: '복부 초음파' },
+      { code: 'EB4140000', label: '갑상선' },
+      { code: 'EB4320000', label: '심장 초음파' },
+      { code: 'EB4210000', label: '유방 초음파' },
+    ],
   },
 ];
 
-// 심평원 상위 분류(폴더 제목) 코드 판별: 1로 시작하는 4자리 숫자 접두어(1032A, 1180Z010 등)는 병원 가격이 없음
+// 백그라운드 자동 선제 수집(Cron) 우선순위
+const PREWARM_ITEMS = [
+  'MX1220000', 'HE1130000', 'HE1110000', 'UB0010051', '3Z5200303', '3Z5201118', 'EB4410000',
+  'ABZ010001', 'ABZ020001', '2Z9610001', '407100000', '490100000', 'SZ0840000', 'MY1420000',
+  'RZ5650000', '1Z9230003',
+];
+const PREWARM_SIDOS = [
+  '110000', '310000', '210000', '220000', '230000', '250000', '240000',
+  '260000', '380000', '340000', '370000', '350000', '320000', '330000', '360000', '390000', '410000',
+];
+// 대도시 동네 의원(clCd=31) · 치과의원(clCd=51) 우선 보강 대상
+const CLINIC_PREWARM_SIDOS = ['110000', '310000', '210000', '220000', '230000'];
+const CLINIC_PREWARM_TARGETS = [
+  { itemCd: 'MX1220000', clCd: '31' }, // 도수치료 - 의원
+  { itemCd: 'UB0010051', clCd: '51' }, // 임플란트 지르코니아 - 치과의원
+  { itemCd: 'UB0010012', clCd: '51' }, // 임플란트 PFM - 치과의원
+  { itemCd: '3Z5200303', clCd: '31' }, // 대상포진 싱그릭스 - 의원
+  { itemCd: '3Z5201118', clCd: '31' }, // 독감 스카이셀플루 - 의원
+  { itemCd: 'EB4410000', clCd: '31' }, // 복부 초음파 - 의원
+  { itemCd: 'HE1110000', clCd: '31' }, // 허리 MRI - 의원
+  { itemCd: 'SZ0840000', clCd: '31' }, // 체외충격파 - 의원
+];
+
 function isParentHeaderCode(npayCd = '') {
   return /^1\d{3}/.test(String(npayCd).trim());
 }
@@ -193,6 +244,9 @@ const EXTRA_GUIDES = [
   { kw: ['체외충격파'], unit: '회', defaultQty: 5, maxQty: 15, presets: [1, 3, 5, 10],
     summary: '통증 부위에 충격파 에너지를 전달해 염증을 줄이고 조직 재생을 돕는 비급여 물리치료예요.',
     tip: '방사형·집중형 장비 종류와 1회 타수(쇼크 수)에 따라 가격 차이가 크니 미리 확인하세요.' },
+  { kw: ['증식치료'], unit: '회', defaultQty: 5, maxQty: 15, presets: [1, 3, 5, 10],
+    summary: '약해진 인대·힘줄 부위에 약물을 주사해 조직 재생과 통증 완화를 돕는 비급여 프롤로 치료예요.',
+    tip: '주사 부위 수와 초음파 유도 여부에 따라 비용이 달라질 수 있으니 방문 전 확인하세요.' },
   { kw: ['수면', '진정'], unit: '회', defaultQty: 1, maxQty: 4, presets: [1, 2],
     summary: '내시경이나 시술 시 불편함을 줄이기 위해 진정제를 투여하는 비급여 수면(진정) 관리료예요.',
     tip: '검사비 본체는 별도이며, 위·대장 동시 진행 시 진정료가 달라질 수 있어요.' },
@@ -300,7 +354,7 @@ function buildServiceKeyParam(rawKey) {
   return k.includes('%') ? k : encodeURIComponent(k);
 }
 
-async function callHiraApi(operation, params, apiKey, timeoutMs = 15000) {
+async function callHiraApi(operation, params, apiKey, timeoutMs = 13000) {
   const encodedKey = buildServiceKeyParam(apiKey);
   if (!encodedKey) {
     return { ok: false, error: 'HIRA_API_KEY가 설정되지 않았습니다.' };
@@ -314,12 +368,12 @@ async function callHiraApi(operation, params, apiKey, timeoutMs = 15000) {
   for (let i = 0; i < HIRA_HOSTS.length; i++) {
     const url = `${HIRA_HOSTS[i]}/${operation}?serviceKey=${encodedKey}${qs ? '&' + qs : ''}`;
     const controller = new AbortController();
-    const waitMs = i === 0 ? timeoutMs : 11000;
+    const waitMs = i === 0 ? timeoutMs : 10000;
     const timer = setTimeout(() => controller.abort(), waitMs);
     try {
       const res = await fetch(url, {
         signal: controller.signal,
-        headers: { 'User-Agent': 'UlmaCare/3.5 (Cloudflare Workers)' },
+        headers: { 'User-Agent': 'UlmaCare/3.7 (Cloudflare Workers)' },
       });
       clearTimeout(timer);
       if (!res.ok) {
@@ -392,10 +446,13 @@ async function ensureAllItemsLoaded(env) {
   return { synced: true, count: stmts.length };
 }
 
-async function fetchAndCachePricesOnDemand(env, sidoCd, itemCd, sgguCd = '') {
+async function fetchAndCachePricesOnDemand(env, sidoCd, itemCd, sgguCd = '', clCd = '') {
   await ensureCacheTable(env.DB);
   const cleanSggu = sgguCd && sgguCd !== 'ALL' ? String(sgguCd).trim() : '';
-  const cacheKey = cleanSggu ? `${sidoCd}:${cleanSggu}:${itemCd}` : `${sidoCd}:${itemCd}`;
+  const cleanCl = clCd ? String(clCd).trim() : '';
+  const baseKey = cleanSggu ? `${sidoCd}:${cleanSggu}:${itemCd}` : `${sidoCd}:${itemCd}`;
+  const cacheKey = cleanCl ? `${baseKey}:cl${cleanCl}` : baseKey;
+
   const cached = await env.DB.prepare(
     `SELECT cache_key, row_count, fetched_at FROM cache_log
      WHERE cache_key = ? AND datetime(fetched_at) >= datetime('now', '-30 days')`
@@ -411,7 +468,6 @@ async function fetchAndCachePricesOnDemand(env, sidoCd, itemCd, sgguCd = '') {
     return { source: 'db_only', fetched: 0 };
   }
 
-  // 50건 고속 우선 호출 -> 지연 시 30건 자동 재시도로 심평원 타임아웃 최소화
   const reqParams = {
     itemCd,
     sidoCd,
@@ -419,6 +475,7 @@ async function fetchAndCachePricesOnDemand(env, sidoCd, itemCd, sgguCd = '') {
     numOfRows: 50,
   };
   if (cleanSggu) reqParams.sgguCd = cleanSggu;
+  if (cleanCl) reqParams.clCd = cleanCl;
 
   let apiRes = await callHiraApi(
     'getNonPaymentItemHospList2',
@@ -463,7 +520,7 @@ async function fetchAndCachePricesOnDemand(env, sidoCd, itemCd, sgguCd = '') {
     const curAmt = minPrc > 0 ? minPrc : maxPrc;
     if (!ykiho || !yadmNm || curAmt <= 0) continue;
 
-    const clCd = getXmlTag(block, 'clCd');
+    const rClCd = getXmlTag(block, 'clCd') || cleanCl;
     const clCdNm = getXmlTag(block, 'clCdNm') || '병원';
     const rSidoCd = getXmlTag(block, 'sidoCd') || sidoCd;
     const rSidoNm = getXmlTag(block, 'sidoCdNm') || (SIDO_LIST.find((s) => s.cd === sidoCd)?.nm || '');
@@ -490,7 +547,7 @@ async function fetchAndCachePricesOnDemand(env, sidoCd, itemCd, sgguCd = '') {
            sggu_nm = excluded.sggu_nm,
            region_slug = excluded.region_slug,
            updated_at = CURRENT_TIMESTAMP`
-      ).bind(ykiho, yadmNm, clCd, clCdNm, rSidoCd, rSidoNm, rSgguCd, sgguNm, regionSlug)
+      ).bind(ykiho, yadmNm, rClCd, clCdNm, rSidoCd, rSidoNm, rSgguCd, sgguNm, regionSlug)
     );
 
     priceStmts.push(
@@ -551,7 +608,7 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
 });`;
 
-function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) {
+function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem, initialSggu }) {
   return `<!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -577,16 +634,16 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     input[type="range"] { -webkit-appearance: none; appearance: none; background: transparent; cursor: pointer; }
     input[type="range"]::-webkit-slider-runnable-track { height: 10px; border-radius: 999px; background: #334155; }
-    input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; border-radius: 999px; background: #3B82F6; border: 3px solid #fff; margin-top: -8px; }
+    input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; border-radius: 999px; background: #3B82F6; border: 3px solid #fff; margin-top: -7px; }
   </style>
 </head>
 <body class="min-h-screen pb-32">
 
   <!-- Sticky Top Bar (Brighter royal-blue header clearly separated from deep navy hero below) -->
   <header class="sticky top-0 z-30 bg-gradient-to-r from-blue-800 via-blue-700 to-indigo-800 backdrop-blur border-b border-sky-300/30 shadow-md">
-    <div class="max-w-4xl mx-auto px-4 h-[72px] flex items-center justify-between gap-2">
+    <div class="max-w-4xl mx-auto px-4 h-[68px] flex items-center justify-between gap-2">
       <a href="/" class="flex items-center gap-2.5 min-w-0">
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-400 to-cyan-300 text-blue-950 flex items-center justify-center shrink-0 shadow-md">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-400 to-cyan-300 text-blue-950 flex items-center justify-center shrink-0 shadow-md">
           <i data-lucide="activity" class="w-5 h-5"></i>
         </div>
         <div class="min-w-0">
@@ -612,10 +669,10 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
     </div>
   </header>
 
-  <!-- Hero Banner (Compact on mobile so search card appears immediately; 3 promo cards shown on PC) -->
-  <section class="relative overflow-hidden bg-gradient-to-b from-slate-950 via-blue-950 to-blue-900 text-white pt-4 pb-10 sm:pt-6 sm:pb-12 px-4">
+  <!-- Hero Banner (Compact on mobile so search card + results appear rapidly) -->
+  <section class="relative overflow-hidden bg-gradient-to-b from-slate-950 via-blue-950 to-blue-900 text-white pt-4 pb-9 sm:pt-5 sm:pb-11 px-4">
     <div class="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-blue-500/20 blur-3xl"></div>
-    <div class="relative max-w-4xl mx-auto space-y-3 sm:space-y-4">
+    <div class="relative max-w-4xl mx-auto space-y-2.5 sm:space-y-3.5">
       <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
         <span class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs sm:text-sm font-semibold text-sky-200">
           <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
@@ -626,8 +683,8 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
         </span>
       </div>
 
-      <div class="space-y-2 sm:space-y-3">
-        <h1 class="text-2xl sm:text-[32px] font-extrabold tracking-tight leading-[1.4] text-white break-keep">
+      <div class="space-y-1.5 sm:space-y-2.5">
+        <h1 class="text-2xl sm:text-[32px] font-extrabold tracking-tight leading-[1.38] text-white break-keep">
           <span class="block">같은 치료인데 우리 동네 병원은 <span class="text-sky-300">얼마</span>일까?</span>
           <span class="block mt-1">
             <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-300 to-emerald-300">수십만 원 아끼는 진료비 케어</span>, 10초 만에 확인하세요
@@ -639,97 +696,87 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
       </div>
 
       <div class="hidden sm:grid sm:grid-cols-3 gap-3 pt-1">
-        <div class="rounded-2xl bg-white/[0.08] border border-white/15 px-4 py-3">
+        <div class="rounded-2xl bg-white/[0.08] border border-white/15 px-4 py-2.5">
           <div class="text-sm sm:text-base font-extrabold text-emerald-300">총치료비 부담 큰 분</div>
-          <p class="text-sm text-slate-200 mt-1 leading-relaxed">도수 10회·임플란트 여러 개 총액과 절약액을 즉시 계산</p>
+          <p class="text-sm text-slate-200 mt-0.5 leading-relaxed">도수 10회·임플란트 여러 개 총액과 절약액을 즉시 계산</p>
         </div>
-        <div class="rounded-2xl bg-white/[0.08] border border-white/15 px-4 py-3">
+        <div class="rounded-2xl bg-white/[0.08] border border-white/15 px-4 py-2.5">
           <div class="text-sm sm:text-base font-extrabold text-sky-300">광고·바가지 걱정되는 분</div>
-          <p class="text-sm text-slate-200 mt-1 leading-relaxed">병원 협찬 없이 심평원 공식 가격으로 신호등 판독</p>
+          <p class="text-sm text-slate-200 mt-0.5 leading-relaxed">병원 협찬 없이 심평원 공식 가격으로 신호등 판독</p>
         </div>
-        <div class="rounded-2xl bg-white/[0.08] border border-white/15 px-4 py-3">
+        <div class="rounded-2xl bg-white/[0.08] border border-white/15 px-4 py-2.5">
           <div class="text-sm sm:text-base font-extrabold text-amber-300">의학 용어가 어려운 분</div>
-          <p class="text-sm text-slate-200 mt-1 leading-relaxed">진료과별 쉬운 선택과 네이버 지도 후기까지 바로 연결</p>
+          <p class="text-sm text-slate-200 mt-0.5 leading-relaxed">쉬운 옵션 선택과 네이버 지도 후기까지 바로 연결</p>
         </div>
       </div>
     </div>
   </section>
 
-  <main class="max-w-4xl mx-auto px-4 -mt-7 relative z-10 space-y-3">
+  <main class="max-w-4xl mx-auto px-4 -mt-6 relative z-10 space-y-3">
 
-    <!-- 1. Easy 2-Step Department Finder + Everyday-Word Search + Region -->
-    <section class="bg-white rounded-2xl p-4 sm:p-6 shadow-lg shadow-slate-900/5 border border-slate-200/80 space-y-4">
+    <!-- 1. One-Bar Streamlined Search Box (No confusing ①②③④ numbers!) -->
+    <section class="bg-white rounded-2xl p-3.5 sm:p-5 shadow-lg shadow-slate-900/5 border border-slate-200/80 space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-1.5">
-          <i data-lucide="map-pin" class="w-5 h-5 text-blue-600"></i>
+        <h2 class="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-1.5">
+          <i data-lucide="search" class="w-4 h-4 text-blue-600"></i>
           <span>전국 비급여 진료비 10초 조회</span>
         </h2>
-        <span id="cacheStatusBadge" class="text-xs sm:text-sm font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full">
+        <span id="cacheStatusBadge" class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full">
           심평원 공식 자료 · 실시간 조회
         </span>
       </div>
 
-      <!-- Step 1: Popular 6 Quick Chips -->
-      <div>
-        <div class="text-sm font-bold text-slate-700 mb-2">① 자주 찾는 진료 바로 보기</div>
-        <div id="popularChips" class="flex flex-wrap gap-2"></div>
-      </div>
-
-      <!-- Step 2: 2-Step Department -> Specific Item Picker (Zero typing needed!) -->
-      <div class="bg-blue-50/70 border border-blue-200/80 rounded-2xl p-3.5 sm:p-4 space-y-2.5">
-        <div class="text-sm font-extrabold text-blue-900 flex items-center gap-1.5">
-          <span>② 진료과별로 찾아보기</span>
-          <span class="text-xs font-semibold text-blue-700 bg-white px-2 py-0.5 rounded-full border border-blue-200">용어 몰라도 OK</span>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <div>
-            <label for="deptSelect" class="block text-xs font-bold text-slate-600 mb-1">진료과 · 목적 선택</label>
-            <select id="deptSelect" aria-label="진료과 선택"
-              class="w-full h-12 px-3 rounded-xl bg-white border border-blue-200 text-base font-bold text-slate-900 focus:outline-none focus:border-blue-500"></select>
-          </div>
-          <div>
-            <label for="itemSelect" id="subItemLabel" class="block text-xs font-bold text-slate-600 mb-1">세부 진료 선택</label>
-            <select id="itemSelect" aria-label="세부 진료 항목 선택"
-              class="w-full h-12 px-3 rounded-xl bg-white border border-blue-200 text-base font-bold text-slate-900 focus:outline-none focus:border-blue-500"></select>
-          </div>
-        </div>
-      </div>
-
-      <!-- Step 3: Everyday-Word Direct Search (Synonyms Supported) -->
-      <div class="space-y-1.5">
-        <div class="text-sm font-bold text-slate-700">③ 증상·진료명 직접 검색 <span class="text-xs font-normal text-slate-500">(예: 허리, 무릎, 눈, 이빨, 1인실, 진단서)</span></div>
-        <div class="relative">
+      <!-- One-Bar: Search Input + Region (Sido / Sggu) -->
+      <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+        <div class="relative sm:col-span-7">
           <button id="itemSearchBtn" type="button" aria-label="항목 검색 실행"
-            class="absolute left-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-lg flex items-center justify-center text-slate-500 hover:text-blue-600 hover:bg-blue-50 transition">
-            <i data-lucide="search" class="w-5 h-5"></i>
+            class="absolute left-1.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-blue-600 hover:bg-blue-50 transition">
+            <i data-lucide="search" class="w-4 h-4"></i>
           </button>
           <input id="itemSearchInput" type="text" autocomplete="off"
-            placeholder="아픈 부위나 진료명 입력 (예: 허리, 무릎, 백내장, 1인실)"
-            class="w-full h-12 pl-12 pr-24 rounded-xl bg-slate-50 border border-slate-300 text-sm sm:text-base font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500" />
+            placeholder="증상·진료명 검색 (예: 허리, 임플란트, 1인실)"
+            class="w-full h-11 pl-10 pr-24 rounded-xl bg-slate-50 border border-slate-300 text-sm sm:text-base font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500" />
           <button id="itemSearchClearBtn" type="button" aria-label="검색어 지우기"
-            class="hidden absolute right-16 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-700 text-sm font-bold flex items-center justify-center transition">
+            class="hidden absolute right-14 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold flex items-center justify-center transition">
             ✕
           </button>
           <button id="itemSearchSubmitBtn" type="button"
-            class="absolute right-1.5 top-1/2 -translate-y-1/2 px-3.5 h-9 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold transition">
+            class="absolute right-1.5 top-1/2 -translate-y-1/2 px-3 h-8 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold transition">
             조회
           </button>
           <div id="itemSearchDropdown"
-            class="hidden absolute left-0 right-0 top-14 z-30 bg-white rounded-xl border border-slate-300 shadow-2xl overflow-hidden max-h-72 overflow-y-auto">
+            class="hidden absolute left-0 right-0 top-12 z-30 bg-white rounded-xl border border-slate-300 shadow-2xl overflow-hidden max-h-72 overflow-y-auto">
           </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2 sm:col-span-5">
+          <select id="sidoSelect" aria-label="시·도 선택"
+            class="h-11 px-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm sm:text-base font-bold text-slate-900 focus:outline-none focus:border-blue-500"></select>
+          <select id="sgguSelect" aria-label="시·군·구 선택"
+            class="h-11 px-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm sm:text-base font-bold text-slate-800 focus:outline-none focus:border-blue-500">
+            <option value="ALL">시·군·구 전체</option>
+          </select>
         </div>
       </div>
 
-      <!-- Step 4: Region Selection (2 Columns Side-by-Side) -->
-      <div class="space-y-1.5">
-        <div class="text-sm font-bold text-slate-700">④ 지역 선택 (시·도 / 구·군)</div>
-        <div class="grid grid-cols-2 gap-2.5">
-          <select id="sidoSelect" aria-label="시·도 선택"
-            class="h-12 px-3 rounded-xl bg-slate-50 border border-slate-300 text-base font-bold text-slate-900 focus:outline-none focus:border-blue-500"></select>
-          <select id="sgguSelect" aria-label="시·군·구 선택"
-            class="h-12 px-3 rounded-xl bg-slate-50 border border-slate-300 text-base font-bold text-slate-800 focus:outline-none focus:border-blue-500">
-            <option value="ALL">시·군·구 전체</option>
-          </select>
+      <!-- Popular 6 Quick Chips + '진료과 전체보기' Toggle Button -->
+      <div id="popularChips" class="flex flex-wrap gap-1.5 sm:gap-2"></div>
+
+      <!-- Easy Sub-Option Chips for Active Popular Category (e.g. 지르코니아/PFM or 허리/목/무릎 MRI) -->
+      <div id="quickOptionsWrap" class="hidden pt-1 border-t border-slate-100">
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5" id="quickOptionsList"></div>
+      </div>
+
+      <!-- Collapsible 2-Step Department -> Specific Item Picker (Hidden by default; opens via '진료과 전체' or '+ 더보기') -->
+      <div id="deptPickerPanel" class="hidden bg-blue-50/70 border border-blue-200/80 rounded-xl p-3 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs sm:text-sm font-extrabold text-blue-900">전체 753개 진료과별 찾아보기</span>
+          <button id="closeDeptPickerBtn" type="button" class="text-xs font-bold text-blue-700 hover:text-blue-900 px-2 py-0.5 rounded-lg bg-white border border-blue-200">접기 ▴</button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <select id="deptSelect" aria-label="진료과 선택"
+            class="w-full h-11 px-3 rounded-xl bg-white border border-blue-200 text-sm sm:text-base font-bold text-slate-900 focus:outline-none focus:border-blue-500"></select>
+          <select id="itemSelect" aria-label="세부 진료 항목 선택"
+            class="w-full h-11 px-3 rounded-xl bg-white border border-blue-200 text-sm sm:text-base font-bold text-slate-900 focus:outline-none focus:border-blue-500"></select>
         </div>
       </div>
     </section>
@@ -791,54 +838,64 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
       </section>
     </div>
 
-    <!-- 3. Compact Total Treatment Cost Calculator -->
-    <section class="bg-slate-900 text-white rounded-2xl p-3 sm:p-4 shadow-md space-y-2.5">
+    <!-- 3. Collapsible 1-Line Total Treatment Cost Calculator (Opens on tap so hospital list appears fast!) -->
+    <section class="bg-slate-900 text-white rounded-2xl p-3 sm:p-4 shadow-md">
       <div class="flex items-center justify-between gap-2">
-        <div class="min-w-0">
-          <h2 class="text-sm sm:text-base font-extrabold">총치료비 자동 계산기</h2>
-          <p class="hidden sm:block text-xs text-slate-300 mt-0.5">횟수·개수를 조절하면 아래 병원별 총치료비와 절약액이 바로 바뀌어요</p>
+        <div class="min-w-0 flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+          <span class="text-xs sm:text-sm font-extrabold text-slate-200">총치료비 계산기</span>
+          <span id="calcSummaryInline" class="text-xs sm:text-sm font-bold text-emerald-300 tabular-nums">1회 기준 · 최저 -</span>
         </div>
-        <div class="flex items-center gap-1.5 bg-slate-800 rounded-xl p-1 border border-slate-700 shrink-0">
-          <button id="qtyMinusBtn" type="button" class="w-7 h-7 rounded-lg bg-slate-700 hover:bg-slate-600 text-sm font-bold">-</button>
-          <span id="qtyDisplay" class="min-w-[46px] text-center text-sm sm:text-base font-extrabold tabular-nums">1회</span>
-          <button id="qtyPlusBtn" type="button" class="w-7 h-7 rounded-lg bg-blue-600 hover:bg-blue-500 text-sm font-bold">+</button>
-        </div>
+        <button id="toggleCalcBtn" type="button" aria-expanded="false"
+          class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 text-xs sm:text-sm font-bold flex items-center gap-1 shrink-0 transition">
+          <span id="toggleCalcText">횟수 조절</span>
+          <i id="toggleCalcIcon" data-lucide="chevron-down" class="w-4 h-4 transition-transform"></i>
+        </button>
       </div>
-      <div class="flex flex-col sm:flex-row sm:items-center gap-2">
-        <input id="qtySlider" type="range" min="1" max="10" value="1" class="w-full sm:flex-1" />
-        <div id="qtyPresets" class="flex flex-wrap gap-1.5 shrink-0"></div>
-      </div>
-      <div class="grid grid-cols-3 gap-1.5 sm:gap-2">
-        <div class="bg-slate-800 rounded-xl py-2 px-2 sm:p-2.5 min-w-0">
-          <div class="text-[11px] sm:text-xs text-slate-300">평균 총액</div>
-          <div id="calcAvgTotal" class="text-xs sm:text-base font-extrabold tabular-nums whitespace-nowrap tracking-tight mt-0.5">-</div>
+      <div id="calcBody" class="hidden mt-3 pt-3 border-t border-slate-800 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs sm:text-sm text-slate-300">횟수·개수를 바꾸면 아래 병원 총액이 바로 바뀌어요</span>
+          <div class="flex items-center gap-1.5 bg-slate-800 rounded-xl p-1 border border-slate-700 shrink-0">
+            <button id="qtyMinusBtn" type="button" class="w-7 h-7 rounded-lg bg-slate-700 hover:bg-slate-600 text-sm font-bold">-</button>
+            <span id="qtyDisplay" class="min-w-[46px] text-center text-sm sm:text-base font-extrabold tabular-nums">1회</span>
+            <button id="qtyPlusBtn" type="button" class="w-7 h-7 rounded-lg bg-blue-600 hover:bg-blue-500 text-sm font-bold">+</button>
+          </div>
         </div>
-        <div class="bg-slate-800 rounded-xl py-2 px-2 sm:p-2.5 border border-emerald-500/40 min-w-0">
-          <div class="text-[11px] sm:text-xs text-emerald-300">최저 총액</div>
-          <div id="calcMinTotal" class="text-xs sm:text-base font-extrabold text-emerald-400 tabular-nums whitespace-nowrap tracking-tight mt-0.5">-</div>
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2">
+          <input id="qtySlider" type="range" min="1" max="10" value="1" class="w-full sm:flex-1" />
+          <div id="qtyPresets" class="flex flex-wrap gap-1.5 shrink-0"></div>
         </div>
-        <div class="bg-blue-600/20 rounded-xl py-2 px-2 sm:p-2.5 border border-blue-400/40 min-w-0">
-          <div class="text-[11px] sm:text-xs text-blue-200">최대 절약액</div>
-          <div id="calcSaveTotal" class="text-xs sm:text-base font-extrabold text-white tabular-nums whitespace-nowrap tracking-tight mt-0.5">-</div>
+        <div class="grid grid-cols-3 gap-1.5 sm:gap-2">
+          <div class="bg-slate-800 rounded-xl py-2 px-2 sm:p-2.5 min-w-0">
+            <div class="text-[11px] sm:text-xs text-slate-300">평균 총액</div>
+            <div id="calcAvgTotal" class="text-xs sm:text-base font-extrabold tabular-nums whitespace-nowrap tracking-tight mt-0.5">-</div>
+          </div>
+          <div class="bg-slate-800 rounded-xl py-2 px-2 sm:p-2.5 border border-emerald-500/40 min-w-0">
+            <div class="text-[11px] sm:text-xs text-emerald-300">최저 총액</div>
+            <div id="calcMinTotal" class="text-xs sm:text-base font-extrabold text-emerald-400 tabular-nums whitespace-nowrap tracking-tight mt-0.5">-</div>
+          </div>
+          <div class="bg-blue-600/20 rounded-xl py-2 px-2 sm:p-2.5 border border-blue-400/40 min-w-0">
+            <div class="text-[11px] sm:text-xs text-blue-200">최대 절약액</div>
+            <div id="calcSaveTotal" class="text-xs sm:text-base font-extrabold text-white tabular-nums whitespace-nowrap tracking-tight mt-0.5">-</div>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- 4. Traffic Light Filters, Sort Toggle & Paginated Hospital Cards -->
-    <section class="space-y-3.5">
-      <div class="flex flex-col gap-2.5">
-        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5" id="signalFilters">
-          <button type="button" data-signal="all" class="signal-btn px-3.5 py-2 rounded-full text-sm font-bold bg-slate-900 text-white shrink-0">전체</button>
-          <button type="button" data-signal="green" class="signal-btn px-3.5 py-2 rounded-full text-sm font-semibold bg-white border border-slate-300 text-slate-800 shrink-0">🟢 저렴 (-10%↓)</button>
-          <button type="button" data-signal="yellow" class="signal-btn px-3.5 py-2 rounded-full text-sm font-semibold bg-white border border-slate-300 text-slate-800 shrink-0">🟡 평균 수준</button>
-          <button type="button" data-signal="red" class="signal-btn px-3.5 py-2 rounded-full text-sm font-semibold bg-white border border-slate-300 text-slate-800 shrink-0">🔴 평균 초과</button>
+    <!-- 4. Traffic Light Filters, Sort Toggle & Compact 3-Row Hospital Cards -->
+    <section class="space-y-3">
+      <div class="flex flex-col gap-2">
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5" id="signalFilters">
+          <button type="button" data-signal="all" class="signal-btn px-3 py-1.5 rounded-full text-xs sm:text-sm font-bold bg-slate-900 text-white shrink-0">전체</button>
+          <button type="button" data-signal="green" class="signal-btn px-3 py-1.5 rounded-full text-xs sm:text-sm font-semibold bg-white border border-slate-300 text-slate-800 shrink-0">🟢 저렴 (-10%↓)</button>
+          <button type="button" data-signal="yellow" class="signal-btn px-3 py-1.5 rounded-full text-xs sm:text-sm font-semibold bg-white border border-slate-300 text-slate-800 shrink-0">🟡 평균 수준</button>
+          <button type="button" data-signal="red" class="signal-btn px-3 py-1.5 rounded-full text-xs sm:text-sm font-semibold bg-white border border-slate-300 text-slate-800 shrink-0">🔴 평균 초과</button>
         </div>
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div class="flex items-center justify-between gap-2">
           <input id="hospitalSearch" type="text" placeholder="결과 내 병원명 검색"
-            class="h-11 px-3.5 text-sm sm:text-base rounded-xl bg-white border border-slate-300 focus:outline-none focus:border-blue-500 flex-1 min-w-0" />
-          <div class="inline-flex items-center bg-white border border-slate-300 rounded-xl p-1 shrink-0 self-end sm:self-auto" role="group" aria-label="가격 정렬">
-            <button type="button" data-sort="priceAsc" class="sort-btn px-3.5 h-9 rounded-lg text-sm font-bold bg-blue-600 text-white transition">낮은 가격순</button>
-            <button type="button" data-sort="priceDesc" class="sort-btn px-3.5 h-9 rounded-lg text-sm font-semibold text-slate-700 hover:text-slate-900 transition">높은 가격순</button>
+            class="h-10 px-3 text-sm rounded-xl bg-white border border-slate-300 focus:outline-none focus:border-blue-500 flex-1 min-w-0" />
+          <div class="inline-flex items-center bg-white border border-slate-300 rounded-xl p-0.5 shrink-0" role="group" aria-label="가격 정렬">
+            <button type="button" data-sort="priceAsc" class="sort-btn px-3 h-8 rounded-lg text-xs sm:text-sm font-bold bg-blue-600 text-white transition">낮은 가격순</button>
+            <button type="button" data-sort="priceDesc" class="sort-btn px-3 h-8 rounded-lg text-xs sm:text-sm font-semibold text-slate-700 hover:text-slate-900 transition">높은 가격순</button>
           </div>
         </div>
       </div>
@@ -849,7 +906,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
 
       <div id="loadMoreWrap" class="hidden pt-1 text-center">
         <button id="loadMoreBtn" type="button"
-          class="w-full sm:w-auto px-7 py-3.5 rounded-2xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-900 text-sm sm:text-base font-extrabold shadow-sm transition">
+          class="w-full sm:w-auto px-7 py-3 rounded-2xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-900 text-sm sm:text-base font-extrabold shadow-sm transition">
           병원 더 보기 (+10곳)
         </button>
       </div>
@@ -957,13 +1014,13 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
     }
     const INIT_SIDO = ${JSON.stringify(initialSido || '110000')};
     const INIT_ITEM = ${JSON.stringify(initialItem || '')};
+    const INIT_SGGU = ${JSON.stringify(initialSggu || 'ALL')};
     const SIDO_LIST = ${JSON.stringify(SIDO_LIST)};
     const DEPT_LIST = ${JSON.stringify(DEPT_LIST)};
-    const POPULAR_TABS = ${JSON.stringify(POPULAR_TABS.map((t) => ({ slug: t.slug, dept: t.dept, label: t.label, defaultCode: t.defaultCode })))};
+    const POPULAR_TABS = ${JSON.stringify(POPULAR_TABS.map((t) => ({ slug: t.slug, dept: t.dept, label: t.label, defaultCode: t.defaultCode, quickOptions: t.quickOptions })))};
 
-    // 일반인이 자주 쓰는 일상 단어 -> 심평원 전문 용어 자동 연결 사전
     const SYNONYM_MAP = [
-      { words: ['허리', '목', '디스크', '요통', '척추'], targets: ['척추', '도수치료', '체외충격파', '신경차단', '자기공명영상'] },
+      { words: ['허리', '목', '디스크', '요통', '척추'], targets: ['척추', '요천추', '경추', '도수치료', '체외충격파', '신경차단', '자기공명영상'] },
       { words: ['무릎', '어깨', '팔꿈치', '발목', '손목', '관절', '통증', '물리치료'], targets: ['관절', '슬관절', '견관절', '도수치료', '체외충격파', '증식치료'] },
       { words: ['이빨', '치아', '충치', '틀니', '치과', '교정'], targets: ['치과', '임플란트', '크라운', '레진', '인레이', '보철', '교정'] },
       { words: ['눈', '시력', '노안', '백내장', '라식', '라섹', '안과'], targets: ['인공수정체', '백내장', '각막', '시기능', '안구', '라식', '라섹'] },
@@ -983,7 +1040,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
       activeCatSlug: 'mri',
       activeDept: 'mri',
       sido: INIT_SIDO || '110000',
-      sggu: 'ALL',
+      sggu: INIT_SGGU || 'ALL',
       sgguName: '',
       item: INIT_ITEM || '',
       qty: 1,
@@ -992,7 +1049,8 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
       searchQuery: '',
       compareIds: [],
       visibleCount: PAGE_SIZE,
-      userInteracted: false,
+      userInteracted: Boolean(INIT_ITEM),
+      deptPickerOpen: false,
       data: null,
     };
 
@@ -1030,7 +1088,22 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
       window.__t = setTimeout(() => t.classList.add('hidden'), 2400);
     }
 
-    // 앱(PWA)으로 실행 중이면 상단 '앱 설치' 버튼 자동 숨김
+    function syncUrlWithState(data) {
+      if (!state.userInteracted) return;
+      if (window.history && window.history.replaceState && state.sido && state.item) {
+        let nextUrl = '/' + encodeURIComponent(state.sido) + '/' + encodeURIComponent(state.item);
+        if (state.sggu && state.sggu !== 'ALL') {
+          nextUrl += '?sggu=' + encodeURIComponent(state.sggu);
+        }
+        const curFull = window.location.pathname + window.location.search;
+        if (curFull !== nextUrl) window.history.replaceState(null, '', nextUrl);
+      }
+      if (data?.item?.npay_kor_nm) {
+        const regTxt = state.sgguName ? (data.sidoName + ' ' + state.sgguName) : data.sidoName;
+        document.title = regTxt + ' ' + data.item.npay_kor_nm + ' 비급여 가격 비교 · 얼마케어';
+      }
+    }
+
     (function hideInstallIfStandalone() {
       const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
       if (isStandalone) {
@@ -1038,6 +1111,14 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
         if (btn) btn.classList.add('hidden');
       }
     })();
+
+    function setDeptPickerOpen(open) {
+      state.deptPickerOpen = open;
+      const panel = document.getElementById('deptPickerPanel');
+      if (open) panel.classList.remove('hidden');
+      else panel.classList.add('hidden');
+      renderPopularChips();
+    }
 
     async function loadMeta() {
       const sidoSel = document.getElementById('sidoSelect');
@@ -1055,7 +1136,11 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
       const items = meta.items || [];
       if (state.item) {
         const found = items.find((i) => i.npay_cd === state.item);
-        if (found) {
+        const byQuick = POPULAR_TABS.find((t) => t.quickOptions.some((q) => q.code === state.item));
+        if (byQuick) {
+          state.activeCatSlug = byQuick.slug;
+          state.activeDept = byQuick.dept;
+        } else if (found) {
           state.activeDept = found.dept || 'mri';
           state.activeCatSlug = POPULAR_TABS.some((t) => t.slug === found.item_slug) ? found.item_slug : '';
         }
@@ -1066,6 +1151,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
       }
 
       renderPopularChips();
+      renderQuickOptions();
       renderDeptSelect();
       renderItemSelect(false);
       await loadPrices();
@@ -1073,12 +1159,17 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
 
     function renderPopularChips() {
       const el = document.getElementById('popularChips');
-      el.innerHTML = POPULAR_TABS.map((c) => {
+      const chipsHtml = POPULAR_TABS.map((c) => {
         const active = state.activeCatSlug === c.slug;
-        return '<button type="button" data-cat="' + c.slug + '" class="px-4 py-2.5 rounded-xl text-sm sm:text-base font-bold border transition ' +
+        return '<button type="button" data-cat="' + c.slug + '" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold border transition ' +
           (active ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-slate-50 text-slate-800 border-slate-300 hover:bg-slate-100') + '">' +
           c.label + '</button>';
       }).join('');
+      const deptToggleHtml = '<button type="button" id="toggleDeptPickerBtn" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border transition ' +
+        (state.deptPickerOpen ? 'bg-slate-900 text-white border-slate-900' : 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100') + '">' +
+        '📂 진료과 전체 (' + (state.meta?.items?.length || 753) + ') ' + (state.deptPickerOpen ? '▴' : '▾') + '</button>';
+      el.innerHTML = chipsHtml + deptToggleHtml;
+
       el.querySelectorAll('button[data-cat]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const slug = btn.getAttribute('data-cat');
@@ -1088,18 +1179,56 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
           state.activeCatSlug = slug;
           state.activeDept = tab.dept;
           state.item = tab.defaultCode;
-          state.sggu = 'ALL';
-          state.sgguName = '';
           state.compareIds = [];
           state.visibleCount = PAGE_SIZE;
           itemInput.value = '';
           syncClearBtn();
           renderPopularChips();
+          renderQuickOptions();
           renderDeptSelect();
           renderItemSelect(false);
           loadPrices();
         });
       });
+      const toggleBtn = document.getElementById('toggleDeptPickerBtn');
+      if (toggleBtn) {
+        toggleBtn.addEventListener('click', () => setDeptPickerOpen(!state.deptPickerOpen));
+      }
+    }
+
+    function renderQuickOptions() {
+      const wrap = document.getElementById('quickOptionsWrap');
+      const listEl = document.getElementById('quickOptionsList');
+      const tab = POPULAR_TABS.find((t) => t.slug === state.activeCatSlug);
+      if (!tab || !tab.quickOptions || !tab.quickOptions.length) {
+        wrap.classList.add('hidden');
+        return;
+      }
+      wrap.classList.remove('hidden');
+      const optsHtml = tab.quickOptions.map((opt) => {
+        const active = state.item === opt.code;
+        return '<button type="button" data-opt-code="' + opt.code + '" class="px-3 py-1.5 rounded-full text-xs sm:text-sm font-bold border shrink-0 transition ' +
+          (active ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50') + '">' +
+          opt.label + '</button>';
+      }).join('');
+      const moreHtml = '<button type="button" id="quickMoreBtn" class="px-3 py-1.5 rounded-full text-xs sm:text-sm font-bold border border-blue-200 bg-blue-50 text-blue-700 shrink-0 hover:bg-blue-100 transition">+ 다른 세부항목</button>';
+      listEl.innerHTML = optsHtml + moreHtml;
+
+      listEl.querySelectorAll('button[data-opt-code]').forEach((b) => {
+        b.addEventListener('click', () => {
+          state.userInteracted = true;
+          state.item = b.getAttribute('data-opt-code');
+          state.compareIds = [];
+          state.visibleCount = PAGE_SIZE;
+          renderQuickOptions();
+          renderItemSelect(false);
+          loadPrices();
+        });
+      });
+      const moreBtn = document.getElementById('quickMoreBtn');
+      if (moreBtn) {
+        moreBtn.addEventListener('click', () => setDeptPickerOpen(true));
+      }
     }
 
     function renderDeptSelect() {
@@ -1126,7 +1255,6 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
         return formatReadableItemName(a.npay_kor_nm).localeCompare(formatReadableItemName(b.npay_kor_nm), 'ko');
       });
 
-      document.getElementById('subItemLabel').textContent = '세부 진료 선택 (' + sorted.length + '개)';
       const sel = document.getElementById('itemSelect');
       sel.innerHTML = sorted.map((it) => {
         return '<option value="' + it.npay_cd + '">' + formatReadableItemName(it.npay_kor_nm) + '</option>';
@@ -1159,8 +1287,8 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
       const listEl = document.getElementById('hospitalList');
       document.getElementById('loadMoreWrap').classList.add('hidden');
       listEl.innerHTML =
-        '<div class="md:col-span-2 bg-white rounded-2xl p-8 text-center border border-slate-200 space-y-2.5">' +
-          '<div class="inline-block w-7 h-7 border-3 border-blue-600 border-t-transparent rounded-full animate-spin"></div>' +
+        '<div class="md:col-span-2 bg-white rounded-2xl p-8 text-center border border-slate-200 space-y-2">' +
+          '<div class="inline-block w-7 h-7 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>' +
           '<div class="text-base font-extrabold text-slate-800">' + (state.sgguName ? (state.sgguName + ' 병원 데이터를 불러오고 있어요...') : '심평원 공식 데이터를 불러오고 있어요...') + '</div>' +
           '<div class="text-sm text-slate-500">최초 조회 지역은 약 2~5초 걸리며, 이후부터는 0.1초 만에 바로 열립니다.</div>' +
         '</div>';
@@ -1178,25 +1306,17 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
         const badge = document.getElementById('cacheStatusBadge');
         if (data.source === 'live') {
           badge.textContent = '🌐 방금 최신 자료 반영 · 심평원 공식';
-          badge.className = 'text-xs sm:text-sm font-bold text-blue-700 bg-blue-50 px-3 py-1 rounded-full';
+          badge.className = 'text-xs font-bold text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full';
         } else if (data.source === 'cache') {
           badge.textContent = '⚡ 즉시 조회 · 심평원 공식 자료';
-          badge.className = 'text-xs sm:text-sm font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full';
+          badge.className = 'text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full';
         } else if (data.source === 'error') {
           badge.textContent = '⚠️ 심평원 서버 잠시 혼잡';
-          badge.className = 'text-xs sm:text-sm font-bold text-amber-700 bg-amber-50 px-3 py-1 rounded-full';
+          badge.className = 'text-xs font-bold text-amber-700 bg-amber-50 px-2.5 py-0.5 rounded-full';
         }
 
-        if (state.userInteracted) {
-          if (window.history && window.history.replaceState && state.sido && state.item) {
-            const nextPath = '/' + encodeURIComponent(state.sido) + '/' + encodeURIComponent(state.item);
-            if (window.location.pathname !== nextPath) window.history.replaceState(null, '', nextPath);
-          }
-          if (data.item?.npay_kor_nm) {
-            document.title = data.sidoName + ' ' + data.item.npay_kor_nm + ' 비급여 가격 비교 · 얼마케어';
-          }
-        }
         renderSgguSelect(data.sgguList || []);
+        syncUrlWithState(data);
         renderPrices();
       } catch (e) {
         listEl.innerHTML =
@@ -1219,7 +1339,11 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
       document.getElementById('aiSummary').textContent = g.summary;
       document.getElementById('aiTip').textContent = '💡 ' + g.tip;
 
-      const baseHospitals = (d.hospitals || []).filter((h) => state.sggu === 'ALL' || h.sggu_cd === state.sggu || (state.sgguName && h.sggu_nm === state.sgguName));
+      const isFallback = Boolean(d.fallbackUsed);
+      const baseHospitals = isFallback
+        ? (d.hospitals || [])
+        : (d.hospitals || []).filter((h) => state.sggu === 'ALL' || h.sggu_cd === state.sggu || (state.sgguName && h.sggu_nm === state.sgguName));
+
       const amts = baseHospitals.map((h) => Number(h.cur_amt)).filter((n) => n > 0).sort((a, b) => a - b);
       const s = {
         min: amts.length ? amts[0] : 0,
@@ -1228,7 +1352,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
         median: amts.length ? amts[Math.floor(amts.length / 2)] : 0,
       };
 
-      const regionTitle = state.sggu === 'ALL' ? (d.sidoName + ' 전체') : (d.sidoName + ' ' + (state.sgguName || ''));
+      const regionTitle = (state.sggu === 'ALL' || isFallback) ? (d.sidoName + ' 전체') : (d.sidoName + ' ' + (state.sgguName || ''));
       document.getElementById('statsTitle').textContent = regionTitle + ' 시세 분포';
       document.getElementById('statsSubtitle').textContent = baseHospitals.length + '곳 기준 · 1' + g.unit + ' 단가';
       document.getElementById('priceSpread').textContent = amts.length ? ('최대 ' + fmtWon(s.max - s.min) + ' 차이') : '-';
@@ -1247,6 +1371,9 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
       document.getElementById('calcAvgTotal').textContent = amts.length ? fmtWon(s.avg * state.qty) : '-';
       document.getElementById('calcMinTotal').textContent = amts.length ? fmtWon(s.min * state.qty) : '-';
       document.getElementById('calcSaveTotal').textContent = amts.length ? ('-' + fmtWon((s.avg - s.min) * state.qty)) : '-';
+      document.getElementById('calcSummaryInline').textContent = amts.length
+        ? (state.qty + g.unit + ' 기준 · 최저 ' + fmtWon(s.min * state.qty) + ' (최대 ' + fmtWon((s.avg - s.min) * state.qty) + ' 절약)')
+        : (state.qty + g.unit + ' 기준');
 
       const presetsEl = document.getElementById('qtyPresets');
       presetsEl.innerHTML = (g.presets || [1, 5, 10]).map((p) => {
@@ -1261,15 +1388,15 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
       document.querySelectorAll('.signal-btn').forEach((btn) => {
         const sig = btn.getAttribute('data-signal');
         btn.className = sig === state.signalFilter
-          ? 'signal-btn px-3.5 py-2 rounded-full text-sm font-bold bg-slate-900 text-white shrink-0'
-          : 'signal-btn px-3.5 py-2 rounded-full text-sm font-semibold bg-white border border-slate-300 text-slate-800 shrink-0';
+          ? 'signal-btn px-3 py-1.5 rounded-full text-xs sm:text-sm font-bold bg-slate-900 text-white shrink-0'
+          : 'signal-btn px-3 py-1.5 rounded-full text-xs sm:text-sm font-semibold bg-white border border-slate-300 text-slate-800 shrink-0';
       });
 
       document.querySelectorAll('.sort-btn').forEach((btn) => {
         const val = btn.getAttribute('data-sort');
         btn.className = val === state.sortBy
-          ? 'sort-btn px-3.5 h-9 rounded-lg text-sm font-bold bg-blue-600 text-white transition'
-          : 'sort-btn px-3.5 h-9 rounded-lg text-sm font-semibold text-slate-700 hover:text-slate-900 transition';
+          ? 'sort-btn px-3 h-8 rounded-lg text-xs sm:text-sm font-bold bg-blue-600 text-white transition'
+          : 'sort-btn px-3 h-8 rounded-lg text-xs sm:text-sm font-semibold text-slate-700 hover:text-slate-900 transition';
       });
 
       let enriched = baseHospitals.map((h) => {
@@ -1295,38 +1422,32 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
         loadMoreWrap.classList.add('hidden');
         const msg = d.apiError
           ? '심평원 서버가 잠시 혼잡해 데이터를 못 가져왔어요 (' + d.apiError + ').'
-          : (state.sggu !== 'ALL'
-            ? (state.sgguName + '에는 이 세부 항목으로 공개된 병원이 아직 없어요. ' + d.sidoName + ' 전체로 넓혀서 확인해 보세요.')
-            : '이 지역·조건에 공개된 병원이 아직 없어요. 다른 시·도나 세부 항목을 선택해 보세요.');
-        const extraBtn = state.sggu !== 'ALL'
-          ? '<button type="button" id="emptyExpandSidoBtn" class="px-5 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-bold">' + d.sidoName + ' 전체 보기</button>'
-          : '<button type="button" onclick="loadPrices()" class="px-5 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-bold">다시 불러오기</button>';
+          : '이 지역·조건에 공개된 병원이 아직 없어요. 다른 시·도나 세부 항목을 선택해 보세요.';
         listEl.innerHTML =
           '<div class="md:col-span-2 bg-white rounded-2xl p-8 text-center border border-slate-200 space-y-3">' +
-            '<div class="text-base text-slate-700 leading-relaxed">' + msg + '</div>' + extraBtn +
+            '<div class="text-base text-slate-700 leading-relaxed">' + msg + '</div>' +
+            '<button type="button" onclick="loadPrices()" class="px-5 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-bold">다시 불러오기</button>' +
           '</div>';
-        const emptyExpand = document.getElementById('emptyExpandSidoBtn');
-        if (emptyExpand) {
-          emptyExpand.addEventListener('click', () => {
-            state.sggu = 'ALL';
-            state.sgguName = '';
-            loadPrices();
-          });
-        }
       } else {
         const visibleList = filtered.slice(0, state.visibleCount);
         const remaining = filtered.length - visibleList.length;
 
-        const lowCountNotice = (state.sggu !== 'ALL' && baseHospitals.length < 3 && (d.totalSidoCount || 0) > baseHospitals.length)
-          ? '<div class="md:col-span-2 bg-blue-50/90 border border-blue-200 rounded-2xl px-4 py-3.5 flex flex-wrap items-center justify-between gap-2 text-sm">' +
-              '<span class="text-slate-800"><strong>' + state.sgguName + '</strong>에는 이 항목 공개 병원이 <strong>' + baseHospitals.length + '곳</strong>뿐이에요.</span>' +
-              '<button type="button" id="expandToSidoBtn" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shrink-0">' +
-                d.sidoName + ' 전체 ' + d.totalSidoCount + '곳과 비교하기' +
-              '</button>' +
-            '</div>'
-          : '';
+        let noticeHtml = '';
+        if (isFallback && state.sggu !== 'ALL') {
+          noticeHtml = '<div class="md:col-span-2 bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">' +
+            '<span class="text-amber-950"><strong>' + (state.sgguName || '선택한 지역') + '</strong>에 이 항목 공개 병원이 없어 <strong>' + d.sidoName + ' 전체 ' + baseHospitals.length + '곳</strong> 시세를 대신 보여드려요.</span>' +
+            '<button type="button" id="expandToSidoBtn" class="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shrink-0">' + d.sidoName + ' 전체로 전환</button>' +
+          '</div>';
+        } else if (state.sggu !== 'ALL' && baseHospitals.length < 3 && (d.totalSidoCount || 0) > baseHospitals.length) {
+          noticeHtml = '<div class="md:col-span-2 bg-blue-50/90 border border-blue-200 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">' +
+            '<span class="text-slate-800"><strong>' + state.sgguName + '</strong>에는 이 항목 공개 병원이 <strong>' + baseHospitals.length + '곳</strong>뿐이에요.</span>' +
+            '<button type="button" id="expandToSidoBtn" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shrink-0">' +
+              d.sidoName + ' 전체 ' + d.totalSidoCount + '곳과 비교하기' +
+            '</button>' +
+          '</div>';
+        }
 
-        listEl.innerHTML = lowCountNotice + visibleList.map((h) => {
+        listEl.innerHTML = noticeHtml + visibleList.map((h) => {
           const isCompared = state.compareIds.includes(h.ykiho);
           const badgeStyle = h.signal === 'green' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : h.signal === 'red' ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-amber-50 text-amber-800 border-amber-200';
           const badgeText = h.signal === 'green' ? h.diffPct + '% 저렴' : h.signal === 'red' ? '+' + h.diffPct + '% 높음' : '평균 ' + (h.diffPct >= 0 ? '+' : '') + h.diffPct + '%';
@@ -1372,6 +1493,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
         const expandBtn = document.getElementById('expandToSidoBtn');
         if (expandBtn) {
           expandBtn.addEventListener('click', () => {
+            state.userInteracted = true;
             state.sggu = 'ALL';
             state.sgguName = '';
             loadPrices();
@@ -1399,10 +1521,11 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
       if (window.lucide) window.lucide.createIcons();
     }
 
-    // Share current search result (placed inside results card, not header)
+    // Share current search result (includes sggu in URL when selected!)
     document.getElementById('shareResultBtn').addEventListener('click', async () => {
       const d = state.data;
-      const shareUrl = window.location.origin + '/' + encodeURIComponent(state.sido) + '/' + encodeURIComponent(state.item || 'HE1130000');
+      let shareUrl = window.location.origin + '/' + encodeURIComponent(state.sido) + '/' + encodeURIComponent(state.item || 'HE1130000');
+      if (state.sggu && state.sggu !== 'ALL') shareUrl += '?sggu=' + encodeURIComponent(state.sggu);
       const regionTxt = state.sggu === 'ALL' ? (d?.sidoName || '서울') : ((d?.sidoName || '') + ' ' + state.sgguName);
       const itemTxt = d?.item?.npay_kor_nm || '비급여 진료비';
       const title = regionTxt + ' ' + itemTxt + ' 가격 비교 · 얼마케어';
@@ -1463,18 +1586,21 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
     function applySelectedItem(code, name) {
       state.userInteracted = true;
       state.item = code;
+      const byQuick = POPULAR_TABS.find((t) => t.quickOptions.some((q) => q.code === code));
       const found = (state.meta?.items || []).find((i) => i.npay_cd === code);
-      if (found) {
+      if (byQuick) {
+        state.activeCatSlug = byQuick.slug;
+        state.activeDept = byQuick.dept;
+      } else if (found) {
         state.activeDept = found.dept || state.activeDept;
         state.activeCatSlug = POPULAR_TABS.some((t) => t.slug === found.item_slug) ? found.item_slug : '';
       }
-      state.sggu = 'ALL';
-      state.sgguName = '';
       state.visibleCount = PAGE_SIZE;
       itemInput.value = formatReadableItemName(name);
       syncClearBtn();
       itemDropdown.classList.add('hidden');
       renderPopularChips();
+      renderQuickOptions();
       renderDeptSelect();
       renderItemSelect(false);
       loadPrices();
@@ -1485,7 +1611,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
       if (matches.length) {
         applySelectedItem(matches[0].npay_cd, matches[0].npay_kor_nm);
       } else if (itemInput.value.trim()) {
-        showToast('일치하는 항목이 없어요. 위 진료과 목록에서 골라 보세요.');
+        showToast('일치하는 항목이 없어요. 진료과 전체 버튼을 눌러 골라 보세요.');
       }
     }
 
@@ -1502,7 +1628,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
             '<span class="truncate">' + formatReadableItemName(m.npay_kor_nm) + '</span>' +
             '<span class="text-xs text-slate-400 shrink-0">' + m.npay_cd + '</span></button>'
           ).join('')
-        : '<div class="px-4 py-3.5 text-sm text-slate-500">일치하는 항목이 없어요. 위 진료과별 메뉴에서 골라 보세요.</div>';
+        : '<div class="px-4 py-3.5 text-sm text-slate-500">일치하는 항목이 없어요. 진료과 전체 버튼에서 골라 보세요.</div>';
       itemDropdown.querySelectorAll('button[data-code]').forEach((b) => {
         b.addEventListener('click', () => {
           applySelectedItem(b.getAttribute('data-code'), b.getAttribute('data-nm'));
@@ -1522,16 +1648,16 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
       if (!itemInput.contains(e.target) && !itemDropdown.contains(e.target)) itemDropdown.classList.add('hidden');
     });
 
+    document.getElementById('closeDeptPickerBtn').addEventListener('click', () => setDeptPickerOpen(false));
     document.getElementById('deptSelect').addEventListener('change', (e) => {
       state.userInteracted = true;
       state.activeDept = e.target.value;
       state.activeCatSlug = '';
-      state.sggu = 'ALL';
-      state.sgguName = '';
       state.visibleCount = PAGE_SIZE;
       itemInput.value = '';
       syncClearBtn();
       renderPopularChips();
+      renderQuickOptions();
       renderItemSelect(true);
       loadPrices();
     });
@@ -1539,12 +1665,12 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
     document.getElementById('itemSelect').addEventListener('change', (e) => {
       state.userInteracted = true;
       state.item = e.target.value;
+      const byQuick = POPULAR_TABS.find((t) => t.quickOptions.some((q) => q.code === state.item));
       const found = (state.meta?.items || []).find((i) => i.npay_cd === state.item);
-      state.activeCatSlug = (found && POPULAR_TABS.some((t) => t.slug === found.item_slug)) ? found.item_slug : '';
-      state.sggu = 'ALL';
-      state.sgguName = '';
+      state.activeCatSlug = byQuick ? byQuick.slug : ((found && POPULAR_TABS.some((t) => t.slug === found.item_slug)) ? found.item_slug : '');
       state.visibleCount = PAGE_SIZE;
       renderPopularChips();
+      renderQuickOptions();
       loadPrices();
     });
 
@@ -1628,7 +1754,22 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem }) 
       });
     }
 
-    // Scroll-to-top button (appears after 300px scroll, lifts above compare bar if open)
+    // Collapsible Total Cost Calculator toggle ('횟수 조절 ▾' / '접기 ▴')
+    const toggleCalcBtn = document.getElementById('toggleCalcBtn');
+    const calcBody = document.getElementById('calcBody');
+    const toggleCalcText = document.getElementById('toggleCalcText');
+    const toggleCalcIcon = document.getElementById('toggleCalcIcon');
+    if (toggleCalcBtn && calcBody) {
+      toggleCalcBtn.addEventListener('click', () => {
+        const isHidden = calcBody.classList.contains('hidden');
+        calcBody.classList.toggle('hidden');
+        toggleCalcBtn.setAttribute('aria-expanded', String(isHidden));
+        toggleCalcText.textContent = isHidden ? '접기' : '횟수 조절';
+        if (toggleCalcIcon) toggleCalcIcon.style.transform = isHidden ? 'rotate(180deg)' : 'rotate(0deg)';
+      });
+    }
+
+    // Scroll-to-top button
     const scrollTopBtn = document.getElementById('scrollTopBtn');
     function syncScrollTopBtn() {
       if (!scrollTopBtn) return;
@@ -1694,9 +1835,10 @@ export default {
 
       let source = 'cache';
       let apiError = '';
+      let fallbackUsed = false;
 
       if (cleanSggu) {
-        const liveRes = await fetchAndCachePricesOnDemand(env, sidoObj.cd, itemCd, cleanSggu);
+        const liveRes = await fetchAndCachePricesOnDemand(env, sidoObj.cd, itemCd, cleanSggu, '');
         source = liveRes.source;
         apiError = liveRes.error || '';
       } else {
@@ -1706,25 +1848,43 @@ export default {
         ).bind(itemCd, sidoObj.cd).first();
 
         if (!existingCnt || (existingCnt.cnt || 0) === 0) {
-          const liveRes = await fetchAndCachePricesOnDemand(env, sidoObj.cd, itemCd, '');
+          const liveRes = await fetchAndCachePricesOnDemand(env, sidoObj.cd, itemCd, '', '');
           source = liveRes.source;
           apiError = liveRes.error || '';
         }
       }
 
-      const querySql = cleanSggu
-        ? `SELECT h.ykiho, h.yadm_nm, h.cl_cd_nm, h.sido_nm, h.sggu_cd, h.sggu_nm, p.cur_amt, p.yadm_npay_nm
+      const sidoQuerySql = `SELECT h.ykiho, h.yadm_nm, h.cl_cd_nm, h.sido_nm, h.sggu_cd, h.sggu_nm, p.cur_amt, p.yadm_npay_nm
+         FROM prices p JOIN hospitals h ON p.ykiho = h.ykiho
+         WHERE p.npay_cd = ? AND h.sido_cd = ?
+         ORDER BY p.cur_amt ASC LIMIT 500`;
+
+      let hospRes;
+      if (cleanSggu) {
+        hospRes = await env.DB.prepare(
+          `SELECT h.ykiho, h.yadm_nm, h.cl_cd_nm, h.sido_nm, h.sggu_cd, h.sggu_nm, p.cur_amt, p.yadm_npay_nm
            FROM prices p JOIN hospitals h ON p.ykiho = h.ykiho
            WHERE p.npay_cd = ? AND h.sido_cd = ? AND h.sggu_cd = ?
            ORDER BY p.cur_amt ASC LIMIT 300`
-        : `SELECT h.ykiho, h.yadm_nm, h.cl_cd_nm, h.sido_nm, h.sggu_cd, h.sggu_nm, p.cur_amt, p.yadm_npay_nm
-           FROM prices p JOIN hospitals h ON p.ykiho = h.ykiho
-           WHERE p.npay_cd = ? AND h.sido_cd = ?
-           ORDER BY p.cur_amt ASC LIMIT 500`;
+        ).bind(itemCd, sidoObj.cd, cleanSggu).all();
 
-      const hospRes = cleanSggu
-        ? await env.DB.prepare(querySql).bind(itemCd, sidoObj.cd, cleanSggu).all()
-        : await env.DB.prepare(querySql).bind(itemCd, sidoObj.cd).all();
+        // 0건 빈 화면 폴백: 선택한 구 결과가 0건이면 시·도 전체 데이터를 자동 조회해 안내
+        if (!hospRes.results || hospRes.results.length === 0) {
+          let sidoRes = await env.DB.prepare(sidoQuerySql).bind(itemCd, sidoObj.cd).all();
+          if (!sidoRes.results || sidoRes.results.length === 0) {
+            const fbLive = await fetchAndCachePricesOnDemand(env, sidoObj.cd, itemCd, '', '');
+            if (fbLive.fetched > 0) {
+              sidoRes = await env.DB.prepare(sidoQuerySql).bind(itemCd, sidoObj.cd).all();
+            }
+          }
+          if (sidoRes.results && sidoRes.results.length > 0) {
+            hospRes = sidoRes;
+            fallbackUsed = true;
+          }
+        }
+      } else {
+        hospRes = await env.DB.prepare(sidoQuerySql).bind(itemCd, sidoObj.cd).all();
+      }
 
       const totalSidoRow = await env.DB.prepare(
         `SELECT COUNT(*) AS cnt FROM prices p JOIN hospitals h ON p.ykiho = h.ykiho
@@ -1742,6 +1902,7 @@ export default {
       return jsonRes({
         source,
         apiError,
+        fallbackUsed,
         sidoCd: sidoObj.cd,
         sidoName: sidoObj.nm,
         sgguCd: cleanSggu || 'ALL',
@@ -1754,8 +1915,15 @@ export default {
     }
 
     const parts = path.split('/').filter(Boolean);
-    const initialSido = parts.length >= 2 && SIDO_LIST.some((s) => s.cd === parts[0]) ? parts[0] : '110000';
-    const initialItem = parts.length >= 2 ? decodeURIComponent(parts[1]) : '';
+    const qsSido = url.searchParams.get('sido') || '';
+    const qsItem = url.searchParams.get('item') || '';
+    const qsSggu = url.searchParams.get('sggu') || 'ALL';
+    const initialSido = (parts.length >= 2 && SIDO_LIST.some((s) => s.cd === parts[0]))
+      ? parts[0]
+      : (SIDO_LIST.some((s) => s.cd === qsSido) ? qsSido : '110000');
+    const initialItem = parts.length >= 2 ? decodeURIComponent(parts[1]) : qsItem;
+    const initialSggu = qsSggu || 'ALL';
+
     const sidoNameSeo = SIDO_LIST.find((s) => s.cd === initialSido)?.nm || '서울';
     let seoTitle = '얼마케어 (ulmacare.com) · 전국 753개 비급여 진료비 동네 최저가 & 총치료비 판독기';
     let seoDesc = '심평원 공식 데이터 기반 전국 17개 시·도 753개 비급여 진료비 동네 최저가, 가성비 신호등, 횟수별 총치료비 자동 계산기.';
@@ -1768,12 +1936,12 @@ export default {
     }
 
     return new Response(
-      renderAppHtml({ seoTitle, seoDesc, seoUrl: url.href, initialSido, initialItem }),
+      renderAppHtml({ seoTitle, seoDesc, seoUrl: url.href, initialSido, initialItem, initialSggu }),
       { headers: { 'content-type': 'text/html; charset=utf-8' } }
     );
   },
 
-  // Cloudflare Cron Trigger: 10분마다(또는 원하는 주기로) 아직 안 쌓인 인기 지역·진료를 3건씩 자동 선제 수집
+  // Cloudflare Cron Trigger: 3-Track 안전 순환 수집 (서브리퀘스트/실행시간 한도 내 최대 3건/회)
   async scheduled(event, env, ctx) {
     if (!env.HIRA_API_KEY) return;
     await ensureAllItemsLoaded(env);
@@ -1787,19 +1955,47 @@ export default {
     let done = 0;
     const MAX_PER_RUN = 3;
 
-    // 1단계: 주요 14개 대표 진료 × 전국 17개 시·도 우선 채우기
-    for (const sidoCd of PREWARM_SIDOS) {
-      for (const itemCd of PREWARM_ITEMS) {
+    // 1트랙: 대도시 동네 의원(clCd=31) · 치과의원(clCd=51) 우선 수집 (저렴한 동네 의원 확보!)
+    for (const sidoCd of CLINIC_PREWARM_SIDOS) {
+      for (const t of CLINIC_PREWARM_TARGETS) {
         if (done >= MAX_PER_RUN) return;
-        const key = `${sidoCd}:${itemCd}`;
+        const key = `${sidoCd}:${t.itemCd}:cl${t.clCd}`;
         if (cachedSet.has(key)) continue;
-        await fetchAndCachePricesOnDemand(env, sidoCd, itemCd, '');
+        await fetchAndCachePricesOnDemand(env, sidoCd, t.itemCd, '', t.clCd);
         cachedSet.add(key);
         done++;
       }
     }
 
-    // 2단계: 대표 항목이 다 채워지면 서울(110000) 기준 나머지 753개 항목을 조금씩 채우기
+    // 2트랙: 주요 16개 대표 진료 × 전국 17개 시·도 전체 채우기
+    for (const sidoCd of PREWARM_SIDOS) {
+      for (const itemCd of PREWARM_ITEMS) {
+        if (done >= MAX_PER_RUN) return;
+        const key = `${sidoCd}:${itemCd}`;
+        if (cachedSet.has(key)) continue;
+        await fetchAndCachePricesOnDemand(env, sidoCd, itemCd, '', '');
+        cachedSet.add(key);
+        done++;
+      }
+    }
+
+    // 3트랙: 서울(110000) 주요 구(sgguCd) 단위 6대 인기 항목 순환 보강
+    const seoulSggus = await env.DB.prepare(
+      `SELECT DISTINCT sggu_cd FROM hospitals WHERE sido_cd = '110000' AND sggu_cd != '' AND sggu_cd != '000000' ORDER BY sggu_cd ASC`
+    ).all();
+    const top6 = ['MX1220000', 'UB0010051', 'HE1110000', '3Z5200303', '3Z5201118', 'EB4410000'];
+    for (const row of (seoulSggus.results || [])) {
+      for (const itemCd of top6) {
+        if (done >= MAX_PER_RUN) return;
+        const key = `110000:${row.sggu_cd}:${itemCd}`;
+        if (cachedSet.has(key)) continue;
+        await fetchAndCachePricesOnDemand(env, '110000', itemCd, row.sggu_cd, '');
+        cachedSet.add(key);
+        done++;
+      }
+    }
+
+    // 4트랙: 서울 기준 나머지 753개 전체 항목 점진적 채우기
     if (done < MAX_PER_RUN) {
       const allItems = await env.DB.prepare('SELECT npay_cd FROM items ORDER BY is_popular DESC, npay_cd ASC').all();
       for (const row of (allItems.results || [])) {
@@ -1807,7 +2003,7 @@ export default {
         if (isParentHeaderCode(row.npay_cd)) continue;
         const key = `110000:${row.npay_cd}`;
         if (cachedSet.has(key)) continue;
-        await fetchAndCachePricesOnDemand(env, '110000', row.npay_cd, '');
+        await fetchAndCachePricesOnDemand(env, '110000', row.npay_cd, '', '');
         cachedSet.add(key);
         done++;
       }
