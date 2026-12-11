@@ -1,5 +1,5 @@
 /**
- * 얼마케어 (ulmacare.com) v4.0 — 애드센스·검색 유입 완성판: 실전 진료비 절약 가이드 6편(/guides + /guides/{slug}) + Article JSON-LD + 홈 가이드 카드 + 사이트맵 자동 반영
+ * 얼마케어 (ulmacare.com) v4.0.1 — 애드센스·검색 유입 완성판: 실전 진료비 절약 가이드 6편(/guides + /guides/{slug}) + Article JSON-LD + 홈 가이드 카드 + 사이트맵 자동 반영
  * - ①~④ 번호 제거: 상단 통합 검색창 + 지역(시·도/구) + 인기 6개 원터치 칩 + '진료과 전체(753)' 접기/펼치기
  * - 인기 6대 항목별 '쉬운 대표 옵션 칩' 3~6개 즉시 노출 (지르코니아/PFM, 허리/목/무릎 MRI, 싱그릭스/스카이조스터 등)
  * - 총치료비 계산기 기본 1줄 요약 바(횟수 조절 ▾) + AI 쉽게 풀이 기본 1줄(자세히 ▾) -> 모바일에서 첫 병원 카드 즉시 도달
@@ -373,7 +373,7 @@ async function callHiraApi(operation, params, apiKey, timeoutMs = 13000) {
     try {
       const res = await fetch(url, {
         signal: controller.signal,
-        headers: { 'User-Agent': 'UlmaCare/4.0 (Cloudflare Workers)' },
+        headers: { 'User-Agent': 'UlmaCare/4.0.1 (Cloudflare Workers)' },
       });
       clearTimeout(timer);
       if (!res.ok) {
@@ -1902,7 +1902,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
   </div>
 
   <!-- 1-Time Post-Search PWA Install Nudge Banner (Shown once after first interactive search if not standalone) -->
-  <div id="pwaNudgeBanner" class="hidden fixed bottom-3 left-0 right-0 z-35 px-4">
+  <div id="pwaNudgeBanner" class="hidden fixed bottom-3 left-0 right-0 z-40 px-4">
     <div class="max-w-4xl mx-auto bg-gradient-to-r from-blue-800 to-indigo-800 text-white rounded-2xl px-4 py-3 shadow-2xl border border-sky-300/30 flex items-center justify-between gap-3">
       <div class="min-w-0">
         <div class="text-xs sm:text-sm font-extrabold leading-snug">다음에 병원 갈 때 로그인 없이 1초 만에 다시 보려면?</div>
@@ -2215,8 +2215,26 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       state.sgguName = found ? found.nm : '';
     }
 
+    let priceReqSeq = 0;
+    let priceAbortCtrl = null;
+    function syncSeoSummaryVisibility() {
+      const seoSec = document.getElementById('seoLandingSummary');
+      if (!seoSec) return;
+      const matchesInitial =
+        state.mode === 'item' &&
+        (!INIT_ITEM || state.item === INIT_ITEM) &&
+        (!INIT_SIDO || state.sido === INIT_SIDO) &&
+        ((INIT_SGGU || 'ALL') === (state.sggu || 'ALL'));
+      seoSec.classList.toggle('hidden', !matchesInitial);
+    }
+
     async function loadPrices() {
       if (!state.item) return;
+      syncSeoSummaryVisibility();
+      const mySeq = ++priceReqSeq;
+      if (priceAbortCtrl) { try { priceAbortCtrl.abort(); } catch (e) {} }
+      priceAbortCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+
       const listEl = document.getElementById('hospitalList');
       document.getElementById('loadMoreWrap').classList.add('hidden');
       listEl.innerHTML =
@@ -2229,8 +2247,10 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       try {
         let apiUrl = '/api/prices?sido=' + encodeURIComponent(state.sido) + '&item=' + encodeURIComponent(state.item);
         if (state.sggu && state.sggu !== 'ALL') apiUrl += '&sggu=' + encodeURIComponent(state.sggu);
-        const res = await fetch(apiUrl);
+        const fetchOpts = priceAbortCtrl ? { signal: priceAbortCtrl.signal } : {};
+        const res = await fetch(apiUrl, fetchOpts);
         const data = await res.json();
+        if (mySeq !== priceReqSeq) return;
         state.data = data;
         state.qty = data.guide?.defaultQty || 1;
         state.compareIds = [];
@@ -2252,6 +2272,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
         syncUrlWithState(data);
         renderPrices();
       } catch (e) {
+        if ((e && e.name === 'AbortError') || mySeq !== priceReqSeq) return;
         listEl.innerHTML =
           '<div class="md:col-span-2 bg-white rounded-2xl p-8 text-center border border-rose-200 space-y-3">' +
             '<div class="text-base font-bold text-slate-800">데이터 조회 중 일시적인 오류가 발생했어요.</div>' +
@@ -2778,6 +2799,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       if (isHosp) {
         document.getElementById('compareBar').classList.add('hidden');
       }
+      syncSeoSummaryVisibility();
       syncScrollTopBtn();
     }
 
