@@ -1,5 +1,5 @@
 /**
- * 얼마케어 (ulmacare.com) v4.0.2 — 애드센스·검색 유입 완성판: 실전 진료비 절약 가이드 6편(/guides + /guides/{slug}) + Article JSON-LD + 홈 가이드 카드 + 사이트맵 자동 반영
+ * 얼마케어 (ulmacare.com) v4.0.3 — 애드센스·검색 유입 완성판: 실전 진료비 절약 가이드 6편(/guides + /guides/{slug}) + Article JSON-LD + 홈 가이드 카드 + 사이트맵 자동 반영
  * - ①~④ 번호 제거: 상단 통합 검색창 + 지역(시·도/구) + 인기 6개 원터치 칩 + '진료과 전체(753)' 접기/펼치기
  * - 인기 6대 항목별 '쉬운 대표 옵션 칩' 3~6개 즉시 노출 (지르코니아/PFM, 허리/목/무릎 MRI, 싱그릭스/스카이조스터 등)
  * - 총치료비 계산기 기본 1줄 요약 바(횟수 조절 ▾) + AI 쉽게 풀이 기본 1줄(자세히 ▾) -> 모바일에서 첫 병원 카드 즉시 도달
@@ -373,7 +373,7 @@ async function callHiraApi(operation, params, apiKey, timeoutMs = 13000) {
     try {
       const res = await fetch(url, {
         signal: controller.signal,
-        headers: { 'User-Agent': 'UlmaCare/4.0.2 (Cloudflare Workers)' },
+        headers: { 'User-Agent': 'UlmaCare/4.0.3 (Cloudflare Workers)' },
       });
       clearTimeout(timer);
       if (!res.ok) {
@@ -1528,14 +1528,14 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
     <!-- 1. One-Bar Streamlined Search Box (No confusing ①②③④ numbers!) -->
     <section class="bg-white rounded-2xl p-3.5 sm:p-5 shadow-lg shadow-slate-900/5 border border-slate-200/80 space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="inline-flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200" role="tablist" aria-label="조회 방식 선택">
+        <div class="inline-flex items-center bg-slate-100 p-1 rounded-xl border border-slate-300/80 gap-1" role="tablist" aria-label="검색 방식 선택">
           <button id="modeItemBtn" type="button" role="tab" aria-selected="true"
-            class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold bg-white text-blue-700 shadow-sm transition">
-            💊 진료 항목별 비교
+            class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-extrabold bg-slate-900 text-white shadow-sm transition">
+            💊 진료 항목으로 검색
           </button>
           <button id="modeHospBtn" type="button" role="tab" aria-selected="false"
-            class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition">
-            🏥 병원명 가격표
+            class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition">
+            🏥 병원 이름으로 검색
           </button>
         </div>
         <span id="cacheStatusBadge" class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full">
@@ -1589,7 +1589,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
           </button>
           <button id="itemSearchSubmitBtn" type="button"
             class="absolute right-1.5 top-1/2 -translate-y-1/2 px-3 h-8 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold transition">
-            조회
+            검색
           </button>
           <div id="itemSearchDropdown"
             class="hidden absolute left-0 right-0 top-12 z-30 bg-white rounded-xl border border-slate-300 shadow-2xl overflow-hidden max-h-72 overflow-y-auto">
@@ -2800,11 +2800,11 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       modeItemBtn.setAttribute('aria-selected', String(!isHosp));
       modeHospBtn.setAttribute('aria-selected', String(isHosp));
       modeItemBtn.className = !isHosp
-        ? 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold bg-white text-blue-700 shadow-sm transition'
-        : 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition';
+        ? 'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-extrabold bg-slate-900 text-white shadow-sm transition'
+        : 'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition';
       modeHospBtn.className = isHosp
-        ? 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold bg-white text-blue-700 shadow-sm transition'
-        : 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition';
+        ? 'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-extrabold bg-slate-900 text-white shadow-sm transition'
+        : 'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition';
 
       document.getElementById('itemModeBox').classList.toggle('hidden', isHosp);
       document.getElementById('itemResultsContainer').classList.toggle('hidden', isHosp);
