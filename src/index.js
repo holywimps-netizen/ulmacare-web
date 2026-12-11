@@ -1,5 +1,5 @@
 /**
- * 얼마케어 (ulmacare.com) v4.1 — 애드센스·검색 유입 완성판: 실전 진료비 절약 가이드 6편(/guides + /guides/{slug}) + Article JSON-LD + 홈 가이드 카드 + 사이트맵 자동 반영
+ * 얼마케어 (ulmacare.com) v4.1.1 — 애드센스·검색 유입 완성판: 실전 진료비 절약 가이드 6편(/guides + /guides/{slug}) + Article JSON-LD + 홈 가이드 카드 + 사이트맵 자동 반영
  * - ①~④ 번호 제거: 상단 통합 검색창 + 지역(시·도/구) + 인기 6개 원터치 칩 + '진료과 전체(753)' 접기/펼치기
  * - 인기 6대 항목별 '쉬운 대표 옵션 칩' 3~6개 즉시 노출 (지르코니아/PFM, 허리/목/무릎 MRI, 싱그릭스/스카이조스터 등)
  * - 총치료비 계산기 기본 1줄 요약 바(횟수 조절 ▾) + AI 쉽게 풀이 기본 1줄(자세히 ▾) -> 모바일에서 첫 병원 카드 즉시 도달
@@ -373,7 +373,7 @@ async function callHiraApi(operation, params, apiKey, timeoutMs = 13000) {
     try {
       const res = await fetch(url, {
         signal: controller.signal,
-        headers: { 'User-Agent': 'UlmaCare/4.1 (Cloudflare Workers)' },
+        headers: { 'User-Agent': 'UlmaCare/4.1.1 (Cloudflare Workers)' },
       });
       clearTimeout(timer);
       if (!res.ok) {
@@ -1452,56 +1452,56 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
 
   <!-- Sticky Top Bar (Brighter royal-blue header clearly separated from deep navy hero below) -->
   <header class="sticky top-0 z-30 bg-gradient-to-r from-blue-800 via-blue-700 to-indigo-800 backdrop-blur border-b border-sky-300/30 shadow-md">
-    <div class="max-w-4xl mx-auto px-4 h-[68px] flex items-center justify-between gap-2">
-      <a href="/" class="flex items-center gap-2.5 min-w-0">
-        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-400 to-cyan-300 text-blue-950 flex items-center justify-center shrink-0 shadow-md">
-          <i data-lucide="activity" class="w-5 h-5"></i>
+    <div class="max-w-4xl mx-auto px-3 sm:px-4 h-[62px] sm:h-[68px] flex items-center justify-between gap-1.5 sm:gap-2">
+      <a href="/" class="flex items-center gap-2 sm:gap-2.5 min-w-0">
+        <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-sky-400 to-cyan-300 text-blue-950 flex items-center justify-center shrink-0 shadow-md">
+          <i data-lucide="activity" class="w-4 h-4 sm:w-5 sm:h-5"></i>
         </div>
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
-            <span class="font-extrabold text-xl tracking-tight text-white truncate">얼마케어</span>
+            <span class="font-extrabold text-[17px] sm:text-xl tracking-tight text-white whitespace-nowrap">얼마케어</span>
             <span class="hidden sm:inline-block text-xs font-bold px-2 py-0.5 rounded-md bg-white/15 text-sky-100 border border-white/25 shrink-0">ulmacare.com</span>
           </div>
-          <p class="text-xs sm:text-sm text-blue-100 leading-tight mt-0.5 truncate">병원 진료비 판독기</p>
+          <p class="text-[11px] sm:text-sm text-blue-100 leading-tight mt-0.5 whitespace-nowrap">병원 진료비 판독기</p>
         </div>
       </a>
-      <div class="flex items-center gap-1.5 shrink-0">
+      <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
         <button id="openGuideModalBtn" type="button"
-          class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-sm font-bold flex items-center gap-1.5 shrink-0 transition">
-          <i data-lucide="lightbulb" class="w-4 h-4 text-amber-300"></i>
+          class="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs sm:text-sm font-bold flex items-center gap-1 sm:gap-1.5 shrink-0 whitespace-nowrap transition">
+          <i data-lucide="lightbulb" class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-300"></i>
           <span>이용 팁</span>
         </button>
         <button id="openInstallModalBtn" type="button"
-          class="px-3 py-2 rounded-xl bg-emerald-400/25 hover:bg-emerald-400/35 border border-emerald-200/50 text-emerald-50 text-sm font-bold flex items-center gap-1.5 shrink-0 transition">
-          <i data-lucide="smartphone" class="w-4 h-4"></i>
+          class="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-emerald-400/25 hover:bg-emerald-400/35 border border-emerald-200/50 text-emerald-50 text-xs sm:text-sm font-bold flex items-center gap-1 sm:gap-1.5 shrink-0 whitespace-nowrap transition">
+          <i data-lucide="smartphone" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i>
           <span>앱 설치</span>
         </button>
       </div>
     </div>
   </header>
 
-  <!-- Hero Banner (Compact on mobile so search card + results appear rapidly) -->
-  <section class="relative overflow-hidden bg-gradient-to-b from-slate-950 via-blue-950 to-blue-900 text-white pt-4 pb-9 sm:pt-5 sm:pb-11 px-4">
+  <!-- Hero Banner (Balanced, compact mobile proportion so search box & chips sit higher) -->
+  <section class="relative overflow-hidden bg-gradient-to-b from-slate-950 via-blue-950 to-blue-900 text-white pt-3 pb-7 sm:pt-4 sm:pb-10 px-4">
     <div class="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-blue-500/20 blur-3xl"></div>
-    <div class="relative max-w-4xl mx-auto space-y-2.5 sm:space-y-3.5">
+    <div class="relative max-w-4xl mx-auto space-y-2 sm:space-y-3">
       <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
         <span class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs sm:text-sm font-semibold text-sky-200">
           <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
           <span>심평원 공식 데이터 · 광고 없는 100% 중립 비교</span>
         </span>
-        <span id="liveProofBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-xs sm:text-sm font-bold text-emerald-300">
+        <span id="liveProofBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-[11px] sm:text-sm font-bold text-emerald-300">
           심평원 공식 · 전체 항목 불러오는 중...
         </span>
       </div>
 
-      <div class="space-y-1.5 sm:space-y-2.5">
-        <h1 class="text-2xl sm:text-[32px] font-extrabold tracking-tight leading-[1.38] text-white break-keep">
+      <div class="space-y-1 sm:space-y-2">
+        <h1 class="text-[19px] sm:text-[28px] font-extrabold tracking-tight leading-[1.35] text-white break-keep">
           <span class="block">같은 치료인데 우리 동네 병원은 <span class="text-sky-300">얼마</span>일까?</span>
-          <span class="block mt-1">
+          <span class="block mt-0.5">
             <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-300 to-emerald-300">수십만 원 아끼는 진료비 케어</span>, 10초 만에 확인하세요
           </span>
         </h1>
-        <p class="text-sm sm:text-base text-slate-200 leading-relaxed max-w-3xl break-keep">
+        <p class="text-xs sm:text-[15px] text-slate-200 leading-relaxed max-w-3xl break-keep">
           전국 17개 시·도 <strong class="text-white">753개 비급여 항목</strong>을 의학 용어 몰라도 진료과별로 바로 비교하세요.
         </p>
       </div>
@@ -1528,14 +1528,14 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
     <!-- 1. One-Bar Streamlined Search Box (No confusing ①②③④ numbers!) -->
     <section class="bg-white rounded-2xl p-3.5 sm:p-5 shadow-lg shadow-slate-900/5 border border-slate-200/80 space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="inline-flex items-center bg-slate-100 p-1 rounded-xl border border-slate-300/80 gap-1" role="tablist" aria-label="검색 방식 선택">
+        <div class="grid grid-cols-2 w-full sm:w-auto sm:inline-flex items-center bg-slate-100 p-1 rounded-xl border border-slate-300/80 gap-1" role="tablist" aria-label="검색 방식 선택">
           <button id="modeItemBtn" type="button" role="tab" aria-selected="true"
-            class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-extrabold bg-slate-900 text-white shadow-sm transition">
-            💊 진료 항목으로 검색
+            class="px-2.5 sm:px-3.5 py-2 rounded-lg text-xs sm:text-sm font-extrabold bg-slate-900 text-white shadow-sm whitespace-nowrap transition">
+            💊 진료 항목 검색
           </button>
           <button id="modeHospBtn" type="button" role="tab" aria-selected="false"
-            class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition">
-            🏥 병원 이름으로 검색
+            class="px-2.5 sm:px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 whitespace-nowrap transition">
+            🏥 병원 이름 검색
           </button>
         </div>
         <span id="cacheStatusBadge" class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full">
@@ -3004,11 +3004,11 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       modeItemBtn.setAttribute('aria-selected', String(!isHosp));
       modeHospBtn.setAttribute('aria-selected', String(isHosp));
       modeItemBtn.className = !isHosp
-        ? 'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-extrabold bg-slate-900 text-white shadow-sm transition'
-        : 'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition';
+        ? 'px-2.5 sm:px-3.5 py-2 rounded-lg text-xs sm:text-sm font-extrabold bg-slate-900 text-white shadow-sm whitespace-nowrap transition'
+        : 'px-2.5 sm:px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 whitespace-nowrap transition';
       modeHospBtn.className = isHosp
-        ? 'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-extrabold bg-slate-900 text-white shadow-sm transition'
-        : 'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition';
+        ? 'px-2.5 sm:px-3.5 py-2 rounded-lg text-xs sm:text-sm font-extrabold bg-slate-900 text-white shadow-sm whitespace-nowrap transition'
+        : 'px-2.5 sm:px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 whitespace-nowrap transition';
 
       document.getElementById('itemModeBox').classList.toggle('hidden', isHosp);
       document.getElementById('itemResultsContainer').classList.toggle('hidden', isHosp);
