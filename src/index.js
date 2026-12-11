@@ -1,5 +1,5 @@
 /**
- * 얼마케어 (ulmacare.com) v3.8 — 병원명 직접 비급여 가격표 조회 + 첫 검색 후 1회성 PWA 설치 배너 + 푸터 필수 4종 페이지(/about,/privacy,/terms,/contact) + contact@ulmacare.com
+ * 얼마케어 (ulmacare.com) v3.9 — /price/{항목}/{시도}/{구군} SSR SEO 랜딩 + 3곳 이상 조건부 index/sitemap.xml + 숫자 CTR 메타 + 지역 맞춤 요약·FAQPage·BreadcrumbList JSON-LD
  * - ①~④ 번호 제거: 상단 통합 검색창 + 지역(시·도/구) + 인기 6개 원터치 칩 + '진료과 전체(753)' 접기/펼치기
  * - 인기 6대 항목별 '쉬운 대표 옵션 칩' 3~6개 즉시 노출 (지르코니아/PFM, 허리/목/무릎 MRI, 싱그릭스/스카이조스터 등)
  * - 총치료비 계산기 기본 1줄 요약 바(횟수 조절 ▾) + AI 쉽게 풀이 기본 1줄(자세히 ▾) -> 모바일에서 첫 병원 카드 즉시 도달
@@ -14,23 +14,23 @@ const HIRA_HOSTS = [
 ];
 
 const SIDO_LIST = [
-  { cd: '110000', nm: '서울' },
-  { cd: '310000', nm: '경기도' },
-  { cd: '210000', nm: '부산' },
-  { cd: '220000', nm: '인천' },
-  { cd: '230000', nm: '대구' },
-  { cd: '250000', nm: '대전' },
-  { cd: '240000', nm: '광주' },
-  { cd: '260000', nm: '울산' },
-  { cd: '410000', nm: '세종' },
-  { cd: '320000', nm: '강원도' },
-  { cd: '330000', nm: '충북' },
-  { cd: '340000', nm: '충남' },
-  { cd: '350000', nm: '전북' },
-  { cd: '360000', nm: '전남' },
-  { cd: '370000', nm: '경북' },
-  { cd: '380000', nm: '경남' },
-  { cd: '390000', nm: '제주도' },
+  { cd: '110000', nm: '서울', slug: 'seoul' },
+  { cd: '310000', nm: '경기도', slug: 'gyeonggi' },
+  { cd: '210000', nm: '부산', slug: 'busan' },
+  { cd: '220000', nm: '인천', slug: 'incheon' },
+  { cd: '230000', nm: '대구', slug: 'daegu' },
+  { cd: '250000', nm: '대전', slug: 'daejeon' },
+  { cd: '240000', nm: '광주', slug: 'gwangju' },
+  { cd: '260000', nm: '울산', slug: 'ulsan' },
+  { cd: '410000', nm: '세종', slug: 'sejong' },
+  { cd: '320000', nm: '강원도', slug: 'gangwon' },
+  { cd: '330000', nm: '충북', slug: 'chungbuk' },
+  { cd: '340000', nm: '충남', slug: 'chungnam' },
+  { cd: '350000', nm: '전북', slug: 'jeonbuk' },
+  { cd: '360000', nm: '전남', slug: 'jeonnam' },
+  { cd: '370000', nm: '경북', slug: 'gyeongbuk' },
+  { cd: '380000', nm: '경남', slug: 'gyeongnam' },
+  { cd: '390000', nm: '제주도', slug: 'jeju' },
 ];
 
 const DEPT_LIST = [
@@ -373,7 +373,7 @@ async function callHiraApi(operation, params, apiKey, timeoutMs = 13000) {
     try {
       const res = await fetch(url, {
         signal: controller.signal,
-        headers: { 'User-Agent': 'UlmaCare/3.8 (Cloudflare Workers)' },
+        headers: { 'User-Agent': 'UlmaCare/3.9 (Cloudflare Workers)' },
       });
       clearTimeout(timer);
       if (!res.ok) {
@@ -895,7 +895,155 @@ function renderStaticPage(pageKey) {
 </html>`;
 }
 
-function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem, initialSggu, initialHospitalYkiho }) {
+
+const SEO_FAQS = {
+  dosu: [
+    { q: '도수치료 1회 비용이 병원마다 왜 이렇게 많이 다른가요?', a: '도수치료는 비급여 항목으로 병원마다 1회 치료 시간(30분~60분), 치료사 경력, 체외충격파·운동치료 병행 여부에 따라 가격이 크게 달라집니다.' },
+    { q: '도수치료는 실손보험(실비) 청구가 가능한가요?', a: '가입하신 실손보험 세대(1~4세대)와 연간 횟수·금액 한도, 그리고 의사의 치료 목적 소견서 여부에 따라 보상 범위가 다르니 약관을 먼저 확인하세요.' },
+    { q: '도수치료 총치료비를 아끼는 가장 좋은 방법은?', a: '보통 5~10회 이상 반복 치료를 받으므로 1회 단가만 보지 말고 총치료비 계산기로 10회 총액을 비교한 뒤, 방문 전 1회 기준 시간과 추가 비용 여부를 확인하는 것이 좋습니다.' },
+  ],
+  mri: [
+    { q: 'MRI 검사 비용이 병원마다 2배 이상 차이 나는 이유는?', a: '장비 해상도(1.5T vs 3.0T), 조영제 투여 여부, 대학병원·종합병원·의원 등 의료기관 종별 기준에 따라 비급여 MRI 가격 차이가 큽니다.' },
+    { q: 'MRI도 건강보험(급여)이 적용되는 경우가 있나요?', a: '뇌혈관 질환, 척추 질환, 암 등 보건복지부 급여 인정 기준에 해당하는 의심 소견이나 추적 검사인 경우 건강보험이 적용될 수 있으니 담당 의사와 상담하세요.' },
+    { q: '검사 전 병원에 꼭 물어봐야 할 사항은 무엇인가요?', a: '표시된 금액에 조영제 비용과 판독료·CD 발급비가 포함되는지, 3.0T 장비인지 미리 확인하시면 예상치 못한 추가 비용을 줄일 수 있습니다.' },
+  ],
+  implant: [
+    { q: '임플란트 보철물(지르코니아·PFM·골드) 중 무엇이 가장 많이 쓰이나요?', a: '최근에는 자연 치아와 색상이 비슷하고 강도가 높은 지르코니아 보철물이 가장 대중적이며, 어금니 부위나 예산에 따라 PFM·메탈·골드를 선택하기도 합니다.' },
+    { q: '만 65세 이상 임플란트 건강보험 혜택은 어떻게 되나요?', a: '만 65세 이상 건강보험 가입자는 평생 2개까지(부분 무치악 기준) 본인부담률 30% 수준으로 건강보험 적용 임플란트 시술을 받을 수 있습니다.' },
+    { q: '임플란트 견적 비교 시 추가 비용은 어떤 것이 있나요?', a: '심평원 공개 가격은 1치당 기본 시술 기준이며, 뼈이식(골이식), 상악동 거상술, 맞춤 지대주, 수면 마취 비용은 별도인 경우가 많아 상담 시 총액을 확인해야 합니다.' },
+  ],
+  shingles: [
+    { q: '대상포진 백신 싱그릭스와 스카이조스터의 차이는 무엇인가요?', a: '스카이조스터·조스타박스는 1회 접종하는 생백신이고, 싱그릭스는 2개월 간격으로 총 2회 접종하는 유전자재조합 사백신으로 예방 효과와 지속 기간이 높지만 총 비용도 더 높습니다.' },
+    { q: '대상포진 예방접종은 무료나 지자체 지원을 받을 수 있나요?', a: '일부 지자체에서는 만 65세 이상 어르신이나 기초생활수급자 등을 대상으로 대상포진 예방접종 비용을 지원하므로 거주지 보건소에 먼저 문의해 보세요.' },
+    { q: '싱그릭스 2회 접종 총비용은 어떻게 비교하나요?', a: '얼마케어 총치료비 계산기를 2회 기준으로 맞추면 1회 단가가 아니라 2회 총 접종 비용과 병원별 절약액을 바로 비교할 수 있습니다.' },
+  ],
+  flu: [
+    { q: '독감 예방접종 3가·4가 백신과 국산·수입산 차이는?', a: '예방 범위와 제조사(SK바이오사이언스 스카이셀플루, GC녹십자 지씨플루, 사노피 박씨그리프 등)에 따라 병원별 접종가가 1만~2만 원가량 차이 날 수 있습니다.' },
+    { q: '독감 무료접종 대상자는 누구인가요?', a: '생후 6개월~13세 어린이, 임신부, 만 65세 이상 어르신은 매년 가을 국가예방접종 지정 의료기관에서 무료로 독감 백신을 맞을 수 있습니다.' },
+    { q: '가족이 함께 맞을 때 비용을 아끼는 팁은?', a: '총치료비 계산기에서 가족 인원수(예: 3~4명)로 조절하면 우리 동네에서 가장 합리적인 의원급 병원을 쉽게 찾을 수 있습니다.' },
+  ],
+  ultrasound: [
+    { q: '초음파 검사는 언제 건강보험(급여)이 적용되나요?', a: '복부·갑상선·심장·유방 등에 질환이 의심되어 의사의 의학적 판단하에 시행하는 초음파는 건강보험이 적용될 수 있으며, 단순 건강검진 목적은 비급여로 청구됩니다.' },
+    { q: '병원마다 초음파 검사비가 다른 이유는 무엇인가요?', a: '의료기관 종별(의원·병원·종합병원·상급종합병원), 정밀·일반 검사 구분, 도플러 추가 여부에 따라 비급여 가격이 달라집니다.' },
+    { q: '비급여 초음파 검사 전 확인하면 좋은 점은?', a: '금식 등 사전 준비 사항과 함께 일반 초음파인지 정밀(도플러 포함) 초음파인지 확인하시면 정확한 비용을 미리 알 수 있습니다.' },
+  ],
+};
+
+function fmtManWon(n) {
+  const val = Math.round(Number(n) || 0);
+  if (val <= 0) return '-';
+  if (val >= 10000) {
+    const man = Math.round(val / 1000) / 10;
+    return (Number.isInteger(man) ? man.toLocaleString('ko-KR') : man.toLocaleString('ko-KR', { maximumFractionDigits: 1 })) + '만원';
+  }
+  return val.toLocaleString('ko-KR') + '원';
+}
+
+function buildSeoLandingBundle({ tab, sidoObj, sgguNm, hospitals, sidoAvg, siblingDistricts, canonicalUrl }) {
+  const year = 2026;
+  const amts = (hospitals || []).map((h) => Number(h.cur_amt)).filter((n) => n > 0).sort((a, b) => a - b);
+  const count = amts.length;
+  const minP = count ? amts[0] : 0;
+  const maxP = count ? amts[count - 1] : 0;
+  const avgP = count ? Math.round(amts.reduce((a, b) => a + b, 0) / count) : 0;
+
+  const regionLabel = sgguNm ? `${sidoObj.nm} ${sgguNm}` : (sidoObj ? sidoObj.nm : '전국');
+  const itemLabel = tab.label;
+  const shouldIndex = count >= 3;
+  const robotsMeta = shouldIndex ? 'index, follow' : 'noindex, follow';
+
+  const seoTitle = count > 0
+    ? `${regionLabel} ${itemLabel} 가격 비교 (${year}) | 최저 ${fmtManWon(minP)} · 평균 ${fmtManWon(avgP)} - 얼마케어`
+    : `${regionLabel} ${itemLabel} 비급여 가격 비교 (${year}) - 얼마케어`;
+
+  const saveTot = count > 0 ? Math.max(0, (avgP - minP) * (tab.defaultQty || 1)) : 0;
+  const seoDesc = count > 0
+    ? `심평원 공식 데이터로 ${regionLabel} ${itemLabel} 병원 ${count}곳의 가격을 비교하세요. 최저 ${fmtManWon(minP)}, 평균 ${fmtManWon(avgP)}, ${tab.defaultQty}${tab.unit} 기준 최대 ${fmtManWon(saveTot)} 절약액까지 로그인 없이 10초 확인.`
+    : `심평원 공식 데이터로 ${regionLabel} ${itemLabel} 병원별 비급여 진료비와 총치료비를 로그인 없이 10초 만에 비교하세요.`;
+
+  // BreadcrumbList JSON-LD
+  const crumbs = [
+    { '@type': 'ListItem', position: 1, name: '얼마케어 홈', item: 'https://ulmacare.com/' },
+    { '@type': 'ListItem', position: 2, name: `${itemLabel} 전국 시세`, item: `https://ulmacare.com/price/${tab.slug}` },
+  ];
+  if (sidoObj) {
+    crumbs.push({ '@type': 'ListItem', position: 3, name: `${sidoObj.nm} ${itemLabel}`, item: `https://ulmacare.com/price/${tab.slug}/${sidoObj.slug}` });
+  }
+  if (sidoObj && sgguNm) {
+    crumbs.push({ '@type': 'ListItem', position: 4, name: `${sidoObj.nm} ${sgguNm} ${itemLabel}`, item: canonicalUrl });
+  }
+
+  const faqs = SEO_FAQS[tab.slug] || [];
+  const jsonLdList = [
+    { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: crumbs },
+  ];
+  if (faqs.length) {
+    jsonLdList.push({
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: faqs.map((f) => ({
+        '@type': 'Question',
+        name: f.q,
+        acceptedAnswer: { '@type': 'Answer', text: f.a },
+      })),
+    });
+  }
+  const seoJsonLd = `<script type="application/ld+json">${JSON.stringify(jsonLdList).replace(/</g, '\\u003c')}</script>`;
+
+  // Unique regional summary paragraph + bot-visible top hospital summary + internal district links + FAQ HTML
+  let compareClause = '';
+  if (sgguNm && sidoAvg > 0 && avgP > 0) {
+    const diff = Math.round(((avgP - sidoAvg) / sidoAvg) * 100);
+    if (diff < 0) compareClause = ` ${sidoObj.nm} 전체 평균(${sidoAvg.toLocaleString('ko-KR')}원)보다 약 <strong>${Math.abs(diff)}% 저렴</strong>한 편입니다.`;
+    else if (diff > 0) compareClause = ` ${sidoObj.nm} 전체 평균(${sidoAvg.toLocaleString('ko-KR')}원)보다 약 <strong>${diff}% 높은</strong> 편입니다.`;
+    else compareClause = ` ${sidoObj.nm} 전체 평균(${sidoAvg.toLocaleString('ko-KR')}원)과 비슷한 수준입니다.`;
+  }
+
+  const summaryPara = count > 0
+    ? `건강보험심사평가원 공식 비급여 공개 자료 기준, <strong>${escapeHtml(regionLabel)} ${escapeHtml(itemLabel)}</strong> 등록 병원은 총 <strong>${count}곳</strong>이며 1${tab.unit} 평균 가격은 <strong>${avgP.toLocaleString('ko-KR')}원</strong>(최저 ${minP.toLocaleString('ko-KR')}원 ~ 최고 ${maxP.toLocaleString('ko-KR')}원)입니다.${compareClause} ${tab.defaultQty}${tab.unit} 기준 최저가 병원을 선택하면 지역 평균 대비 최대 <strong>${saveTot.toLocaleString('ko-KR')}원</strong>을 아낄 수 있습니다.`
+    : `건강보험심사평가원 공식 데이터를 기반으로 ${escapeHtml(regionLabel)} 지역의 ${escapeHtml(itemLabel)} 비급여 진료비를 안내합니다. 상단에서 다른 세부 항목이나 인근 지역을 선택해 병원별 가격을 비교해 보세요.`;
+
+  const topRowsHtml = (hospitals || []).slice(0, 8).map((h, idx) => `
+    <tr class="border-t border-slate-100">
+      <td class="py-2 pr-2 font-bold text-slate-500">${idx + 1}</td>
+      <td class="py-2 pr-2 font-bold text-slate-900"><a href="/hospital/${encodeURIComponent(h.ykiho)}" class="hover:text-blue-700 hover:underline">${escapeHtml(h.yadm_nm)}</a></td>
+      <td class="py-2 pr-2 text-slate-600 whitespace-nowrap">${escapeHtml(h.sggu_nm || h.sido_nm || '')}</td>
+      <td class="py-2 text-right font-extrabold text-blue-700 tabular-nums whitespace-nowrap">${Number(h.cur_amt).toLocaleString('ko-KR')}원</td>
+    </tr>`).join('');
+
+  const tableBlock = topRowsHtml
+    ? `<div class="overflow-x-auto pt-1"><table class="w-full text-xs sm:text-sm text-left"><thead><tr class="text-slate-500 text-xs"><th class="pb-1.5 pr-2">#</th><th class="pb-1.5 pr-2">병원명 (가격표 보기)</th><th class="pb-1.5 pr-2">지역</th><th class="pb-1.5 text-right">1${tab.unit} 공개가</th></tr></thead><tbody>${topRowsHtml}</tbody></table></div>`
+    : '';
+
+  const districtLinksHtml = (siblingDistricts || []).length
+    ? `<div class="pt-2 border-t border-slate-100 space-y-2"><div class="text-xs font-extrabold text-slate-700">${escapeHtml(sidoObj ? sidoObj.nm : '전국')} 주요 지역 ${escapeHtml(itemLabel)} 시세 바로보기</div><div class="flex flex-wrap gap-1.5">${siblingDistricts.map((d) => `<a href="${escapeHtml(d.href)}" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-xs font-semibold text-slate-700 transition">${escapeHtml(d.label)}</a>`).join('')}</div></div>`
+    : '';
+
+  const faqHtml = faqs.length
+    ? `<div class="pt-2 border-t border-slate-100 space-y-2"><h3 class="text-sm sm:text-base font-extrabold text-slate-900">${escapeHtml(itemLabel)} 자주 묻는 질문 (FAQ)</h3><div class="space-y-1.5">${faqs.map((f) => `<details class="group rounded-xl bg-slate-50 border border-slate-200/80 px-3.5 py-2.5"><summary class="cursor-pointer list-none font-bold text-xs sm:text-sm text-slate-900 flex items-center justify-between gap-2"><span>Q. ${escapeHtml(f.q)}</span><span class="text-slate-400 group-open:rotate-180 transition-transform">▾</span></summary><p class="text-xs sm:text-sm text-slate-700 mt-2 leading-relaxed">${escapeHtml(f.a)}</p></details>`).join('')}</div></div>`
+    : '';
+
+  const seoSectionHtml = `
+    <section id="seoLandingSummary" class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80 space-y-3.5 text-xs sm:text-sm text-slate-700 leading-relaxed">
+      <nav aria-label="현재 위치" class="flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+        <a href="/" class="hover:text-blue-700">홈</a><span>›</span>
+        <a href="/price/${tab.slug}" class="hover:text-blue-700">${escapeHtml(itemLabel)}</a>
+        ${sidoObj ? `<span>›</span><a href="/price/${tab.slug}/${sidoObj.slug}" class="hover:text-blue-700">${escapeHtml(sidoObj.nm)}</a>` : ''}
+        ${sgguNm ? `<span>›</span><span class="font-bold text-slate-800">${escapeHtml(sgguNm)}</span>` : ''}
+      </nav>
+      <div class="space-y-1.5">
+        <h2 class="text-base sm:text-lg font-extrabold text-slate-900">${escapeHtml(regionLabel)} ${escapeHtml(itemLabel)} 비급여 시세 요약 (${year})</h2>
+        <p>${summaryPara}</p>
+      </div>
+      ${tableBlock}
+      ${districtLinksHtml}
+      ${faqHtml}
+    </section>`;
+
+  return { seoTitle, seoDesc, robotsMeta, seoJsonLd, seoSectionHtml };
+}
+
+function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, seoJsonLd, seoSectionHtml, initialSido, initialItem, initialSggu, initialHospitalYkiho }) {
   return `<!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -905,9 +1053,12 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem, in
   <meta name="description" content="${escapeHtml(seoDesc)}" />
   <meta property="og:title" content="${escapeHtml(seoTitle)}" />
   <meta property="og:description" content="${escapeHtml(seoDesc)}" />
-  <meta property="og:url" content="${escapeHtml(seoUrl)}" />
+  <meta property="og:url" content="${escapeHtml(canonicalUrl || seoUrl)}" />
   <meta property="og:type" content="website" />
+  <meta name="robots" content="${escapeHtml(robotsMeta || 'index, follow')}" />
+  <link rel="canonical" href="${escapeHtml(canonicalUrl || seoUrl)}" />
   <meta name="theme-color" content="#1D4ED8" />
+  ${seoJsonLd || ''}
   <meta name="naver-site-verification" content="89f7667967da1fbd030d22b6a02093a24ed970bb" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
@@ -1268,6 +1419,8 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem, in
     </section>
     </div>
 
+    ${seoSectionHtml || ''}
+
     <!-- 5. HIRA Official Disclaimer & Trust Footer (4 Essential Pages + contact@ulmacare.com) -->
     <footer class="bg-slate-100 rounded-2xl p-4 sm:p-5 border border-slate-200 space-y-3 text-xs sm:text-sm text-slate-600 leading-relaxed">
       <div class="font-extrabold text-slate-800">데이터 출처 및 면책 안내</div>
@@ -1471,13 +1624,25 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem, in
       window.__t = setTimeout(() => t.classList.add('hidden'), 2400);
     }
 
+    function buildCleanStatePath() {
+      const popTab = POPULAR_TABS.find((t) => t.defaultCode === state.item);
+      const sidoObj = SIDO_LIST.find((s) => s.cd === state.sido);
+      if (popTab && sidoObj && sidoObj.slug) {
+        let p = '/price/' + popTab.slug + '/' + sidoObj.slug;
+        if (state.sggu && state.sggu !== 'ALL' && state.sgguName) {
+          p += '/' + encodeURIComponent(state.sgguName);
+        }
+        return p;
+      }
+      let p = '/' + encodeURIComponent(state.sido) + '/' + encodeURIComponent(state.item || 'HE1130000');
+      if (state.sggu && state.sggu !== 'ALL') p += '?sggu=' + encodeURIComponent(state.sggu);
+      return p;
+    }
+
     function syncUrlWithState(data) {
       if (!state.userInteracted) return;
       if (window.history && window.history.replaceState && state.sido && state.item) {
-        let nextUrl = '/' + encodeURIComponent(state.sido) + '/' + encodeURIComponent(state.item);
-        if (state.sggu && state.sggu !== 'ALL') {
-          nextUrl += '?sggu=' + encodeURIComponent(state.sggu);
-        }
+        const nextUrl = buildCleanStatePath();
         const curFull = window.location.pathname + window.location.search;
         if (curFull !== nextUrl) window.history.replaceState(null, '', nextUrl);
       }
@@ -1913,8 +2078,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem, in
     // Share current search result (includes sggu in URL when selected!)
     document.getElementById('shareResultBtn').addEventListener('click', async () => {
       const d = state.data;
-      let shareUrl = window.location.origin + '/' + encodeURIComponent(state.sido) + '/' + encodeURIComponent(state.item || 'HE1130000');
-      if (state.sggu && state.sggu !== 'ALL') shareUrl += '?sggu=' + encodeURIComponent(state.sggu);
+      const shareUrl = window.location.origin + buildCleanStatePath();
       const regionTxt = state.sggu === 'ALL' ? (d?.sidoName || '서울') : ((d?.sidoName || '') + ' ' + state.sgguName);
       const itemTxt = d?.item?.npay_kor_nm || '비급여 진료비';
       const title = regionTxt + ' ' + itemTxt + ' 가격 비교 · 얼마케어';
@@ -2450,13 +2614,59 @@ export default {
     }
 
     if (path === '/sitemap.xml') {
-      const { results } = await env.DB.prepare('SELECT npay_cd FROM items ORDER BY is_popular DESC, npay_cd ASC LIMIT 1000').all();
-      const staticUrls = ['/about', '/privacy', '/terms', '/contact'].map((p) => `<url><loc>https://ulmacare.com${p}</loc></url>`);
-      const urls = (results || [])
-        .filter((r) => !isParentHeaderCode(r.npay_cd))
-        .map((r) => `<url><loc>https://ulmacare.com/110000/${encodeURIComponent(r.npay_cd)}</loc></url>`);
-      return new Response(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://ulmacare.com/</loc></url>${staticUrls.join('')}${urls.join('')}</urlset>`, {
-        headers: { 'content-type': 'application/xml; charset=utf-8' },
+      const locSet = new Set([
+        'https://ulmacare.com/',
+        'https://ulmacare.com/about',
+        'https://ulmacare.com/privacy',
+        'https://ulmacare.com/terms',
+        'https://ulmacare.com/contact',
+      ]);
+      const popCodes = POPULAR_TABS.map((t) => t.defaultCode);
+      const codeToSlug = Object.fromEntries(POPULAR_TABS.map((t) => [t.defaultCode, t.slug]));
+      const sidoCdToSlug = Object.fromEntries(SIDO_LIST.map((s) => [s.cd, s.slug]));
+      for (const t of POPULAR_TABS) locSet.add(`https://ulmacare.com/price/${t.slug}`);
+
+      // 1) 시·도 × 인기 6대 항목 중 병원 3곳 이상만 자동 색인
+      const ph = popCodes.map(() => '?').join(',');
+      const sidoStats = await env.DB.prepare(
+        `SELECT p.npay_cd, h.sido_cd, COUNT(DISTINCT p.ykiho) AS cnt
+         FROM prices p JOIN hospitals h ON p.ykiho = h.ykiho
+         WHERE p.npay_cd IN (${ph}) AND p.cur_amt > 0
+         GROUP BY p.npay_cd, h.sido_cd HAVING cnt >= 3`
+      ).bind(...popCodes).all();
+      for (const r of (sidoStats.results || [])) {
+        const iSlug = codeToSlug[r.npay_cd];
+        const sSlug = sidoCdToSlug[r.sido_cd];
+        if (iSlug && sSlug) locSet.add(`https://ulmacare.com/price/${iSlug}/${sSlug}`);
+      }
+
+      // 2) 시·군·구 × 인기 6대 항목 중 병원 3곳 이상만 자동 색인 (핵심 지역 트래픽원)
+      const sgguStats = await env.DB.prepare(
+        `SELECT p.npay_cd, h.sido_cd, h.sggu_nm, COUNT(DISTINCT p.ykiho) AS cnt
+         FROM prices p JOIN hospitals h ON p.ykiho = h.ykiho
+         WHERE p.npay_cd IN (${ph}) AND p.cur_amt > 0 AND h.sggu_nm != '' AND h.sggu_nm != '전체'
+         GROUP BY p.npay_cd, h.sido_cd, h.sggu_nm HAVING cnt >= 3
+         ORDER BY cnt DESC LIMIT 1500`
+      ).bind(...popCodes).all();
+      for (const r of (sgguStats.results || [])) {
+        const iSlug = codeToSlug[r.npay_cd];
+        const sSlug = sidoCdToSlug[r.sido_cd];
+        if (iSlug && sSlug && r.sggu_nm) {
+          locSet.add(`https://ulmacare.com/price/${iSlug}/${sSlug}/${encodeURIComponent(r.sggu_nm)}`);
+        }
+      }
+
+      // 3) 비급여 항목 5개 이상 보유한 병원 가격표 페이지
+      const hospStats = await env.DB.prepare(
+        `SELECT ykiho, COUNT(*) AS cnt FROM prices WHERE cur_amt > 0 GROUP BY ykiho HAVING cnt >= 5 ORDER BY cnt DESC LIMIT 300`
+      ).all();
+      for (const r of (hospStats.results || [])) {
+        locSet.add(`https://ulmacare.com/hospital/${encodeURIComponent(r.ykiho)}`);
+      }
+
+      const xmlUrls = [...locSet].map((u) => `<url><loc>${u}</loc></url>`).join('');
+      return new Response(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${xmlUrls}</urlset>`, {
+        headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=1800' },
       });
     }
 
@@ -2628,6 +2838,148 @@ export default {
     }
 
     const parts = path.split('/').filter(Boolean);
+
+    // A) /price/{itemSlug}[/{sidoSlug}[/{sgguNmOrCd}]] SSR SEO 랜딩 페이지
+    if (parts[0] === 'price' && parts.length >= 2) {
+      const itemSlug = decodeURIComponent(parts[1]).toLowerCase();
+      const tab = POPULAR_TABS.find((t) => t.slug === itemSlug);
+      if (tab) {
+        const sidoSeg = parts[2] ? decodeURIComponent(parts[2]).toLowerCase() : '';
+        const sidoObj = sidoSeg ? SIDO_LIST.find((s) => s.slug === sidoSeg || s.cd === sidoSeg || s.nm === sidoSeg) : null;
+        const sgguSeg = parts[3] ? decodeURIComponent(parts[3]).trim() : '';
+
+        let matchedSgguCd = 'ALL';
+        let matchedSgguNm = '';
+        if (sidoObj && sgguSeg) {
+          const sgguRow = await env.DB.prepare(
+            `SELECT sggu_cd, sggu_nm FROM hospitals
+             WHERE sido_cd = ? AND (sggu_nm = ? OR sggu_cd = ?) AND sggu_nm != '' AND sggu_nm != '전체' LIMIT 1`
+          ).bind(sidoObj.cd, sgguSeg, sgguSeg).first();
+          if (sgguRow) {
+            matchedSgguCd = sgguRow.sggu_cd;
+            matchedSgguNm = sgguRow.sggu_nm;
+          } else {
+            matchedSgguNm = sgguSeg;
+          }
+        }
+
+        let hospitals = [];
+        let sidoAvg = 0;
+        let siblingDistricts = [];
+
+        if (sidoObj && matchedSgguNm) {
+          hospitals = (await env.DB.prepare(
+            `SELECT h.ykiho, h.yadm_nm, h.cl_cd_nm, h.sido_nm, h.sggu_nm, p.cur_amt
+             FROM prices p JOIN hospitals h ON p.ykiho = h.ykiho
+             WHERE p.npay_cd = ? AND h.sido_cd = ? AND (h.sggu_nm = ? OR h.sggu_cd = ?) AND p.cur_amt > 0
+             ORDER BY p.cur_amt ASC LIMIT 200`
+          ).bind(tab.defaultCode, sidoObj.cd, matchedSgguNm, matchedSgguCd).all()).results || [];
+
+          const sidoAvgRow = await env.DB.prepare(
+            `SELECT AVG(p.cur_amt) AS avg_amt FROM prices p JOIN hospitals h ON p.ykiho = h.ykiho
+             WHERE p.npay_cd = ? AND h.sido_cd = ? AND p.cur_amt > 0`
+          ).bind(tab.defaultCode, sidoObj.cd).first();
+          sidoAvg = Math.round(Number(sidoAvgRow?.avg_amt || 0));
+
+          const sibRows = (await env.DB.prepare(
+            `SELECT h.sggu_nm, COUNT(DISTINCT p.ykiho) AS cnt
+             FROM prices p JOIN hospitals h ON p.ykiho = h.ykiho
+             WHERE p.npay_cd = ? AND h.sido_cd = ? AND h.sggu_nm != '' AND h.sggu_nm != '전체' AND h.sggu_nm != ?
+             GROUP BY h.sggu_nm HAVING cnt >= 3 ORDER BY cnt DESC LIMIT 12`
+          ).bind(tab.defaultCode, sidoObj.cd, matchedSgguNm).all()).results || [];
+          siblingDistricts = sibRows.map((r) => ({
+            label: `${r.sggu_nm} (${r.cnt}곳)`,
+            href: `/price/${tab.slug}/${sidoObj.slug}/${encodeURIComponent(r.sggu_nm)}`,
+          }));
+        } else if (sidoObj) {
+          hospitals = (await env.DB.prepare(
+            `SELECT h.ykiho, h.yadm_nm, h.cl_cd_nm, h.sido_nm, h.sggu_nm, p.cur_amt
+             FROM prices p JOIN hospitals h ON p.ykiho = h.ykiho
+             WHERE p.npay_cd = ? AND h.sido_cd = ? AND p.cur_amt > 0
+             ORDER BY p.cur_amt ASC LIMIT 200`
+          ).bind(tab.defaultCode, sidoObj.cd).all()).results || [];
+
+          const distRows = (await env.DB.prepare(
+            `SELECT h.sggu_nm, COUNT(DISTINCT p.ykiho) AS cnt
+             FROM prices p JOIN hospitals h ON p.ykiho = h.ykiho
+             WHERE p.npay_cd = ? AND h.sido_cd = ? AND h.sggu_nm != '' AND h.sggu_nm != '전체'
+             GROUP BY h.sggu_nm HAVING cnt >= 3 ORDER BY cnt DESC LIMIT 15`
+          ).bind(tab.defaultCode, sidoObj.cd).all()).results || [];
+          siblingDistricts = distRows.map((r) => ({
+            label: `${r.sggu_nm} (${r.cnt}곳)`,
+            href: `/price/${tab.slug}/${sidoObj.slug}/${encodeURIComponent(r.sggu_nm)}`,
+          }));
+        } else {
+          hospitals = (await env.DB.prepare(
+            `SELECT h.ykiho, h.yadm_nm, h.cl_cd_nm, h.sido_nm, h.sggu_nm, p.cur_amt
+             FROM prices p JOIN hospitals h ON p.ykiho = h.ykiho
+             WHERE p.npay_cd = ? AND p.cur_amt > 0
+             ORDER BY p.cur_amt ASC LIMIT 200`
+          ).bind(tab.defaultCode).all()).results || [];
+
+          const provRows = (await env.DB.prepare(
+            `SELECT h.sido_cd, COUNT(DISTINCT p.ykiho) AS cnt
+             FROM prices p JOIN hospitals h ON p.ykiho = h.ykiho
+             WHERE p.npay_cd = ? AND p.cur_amt > 0
+             GROUP BY h.sido_cd HAVING cnt >= 3 ORDER BY cnt DESC`
+          ).bind(tab.defaultCode).all()).results || [];
+          siblingDistricts = provRows.map((r) => {
+            const so = SIDO_LIST.find((s) => s.cd === r.sido_cd);
+            return so ? { label: `${so.nm} (${r.cnt}곳)`, href: `/price/${tab.slug}/${so.slug}` } : null;
+          }).filter(Boolean);
+        }
+
+        let canonicalUrl = `https://ulmacare.com/price/${tab.slug}`;
+        if (sidoObj) canonicalUrl += `/${sidoObj.slug}`;
+        if (sidoObj && matchedSgguNm) canonicalUrl += `/${encodeURIComponent(matchedSgguNm)}`;
+
+        const bundle = buildSeoLandingBundle({
+          tab,
+          sidoObj,
+          sgguNm: matchedSgguNm,
+          hospitals,
+          sidoAvg,
+          siblingDistricts,
+          canonicalUrl,
+        });
+
+        return new Response(
+          renderAppHtml({
+            seoTitle: bundle.seoTitle,
+            seoDesc: bundle.seoDesc,
+            seoUrl: url.href,
+            canonicalUrl,
+            robotsMeta: bundle.robotsMeta,
+            seoJsonLd: bundle.seoJsonLd,
+            seoSectionHtml: bundle.seoSectionHtml,
+            initialSido: sidoObj ? sidoObj.cd : '110000',
+            initialItem: tab.defaultCode,
+            initialSggu: matchedSgguCd,
+            initialHospitalYkiho: '',
+          }),
+          { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300' } }
+        );
+      }
+    }
+
+    // B) Legacy /{sidoCd}/{itemCd} URL -> 인기 6대 대표 코드면 /price/... 로 301 영구 리다이렉트 (중복 색인 방지)
+    if (parts.length === 2 && SIDO_LIST.some((s) => s.cd === parts[0])) {
+      const legacySido = SIDO_LIST.find((s) => s.cd === parts[0]);
+      const legacyItem = decodeURIComponent(parts[1]);
+      const legacyTab = POPULAR_TABS.find((t) => t.defaultCode === legacyItem);
+      const legacySggu = (url.searchParams.get('sggu') || '').trim();
+      if (legacySido && legacyTab) {
+        let dest = `https://ulmacare.com/price/${legacyTab.slug}/${legacySido.slug}`;
+        if (legacySggu && legacySggu !== 'ALL') {
+          const sr = await env.DB.prepare('SELECT sggu_nm FROM hospitals WHERE sido_cd = ? AND sggu_cd = ? LIMIT 1')
+            .bind(legacySido.cd, legacySggu).first();
+          if (sr?.sggu_nm && sr.sggu_nm !== '전체') dest += `/${encodeURIComponent(sr.sggu_nm)}`;
+        }
+        return Response.redirect(dest, 301);
+      }
+    }
+
+    // C) Home, /hospital/:ykiho, or non-popular item route
     const initialHospitalYkiho = (parts.length >= 2 && parts[0] === 'hospital') ? decodeURIComponent(parts[1]) : '';
     const qsSido = url.searchParams.get('sido') || '';
     const qsItem = url.searchParams.get('item') || '';
@@ -2641,14 +2993,25 @@ export default {
     const sidoNameSeo = SIDO_LIST.find((s) => s.cd === initialSido)?.nm || '서울';
     let seoTitle = '얼마케어 (ulmacare.com) · 전국 753개 비급여 진료비 동네 최저가 & 총치료비 판독기';
     let seoDesc = '심평원 공식 데이터 기반 전국 17개 시·도 753개 비급여 진료비 동네 최저가, 가성비 신호등, 횟수별 총치료비 자동 계산기.';
+    let canonicalUrl = 'https://ulmacare.com/';
+    let robotsMeta = 'index, follow';
+
     if (initialHospitalYkiho) {
+      canonicalUrl = `https://ulmacare.com/hospital/${encodeURIComponent(initialHospitalYkiho)}`;
       const hSeo = await env.DB.prepare('SELECT yadm_nm, sido_nm, sggu_nm FROM hospitals WHERE ykiho = ?').bind(initialHospitalYkiho).first();
+      const pCnt = await env.DB.prepare('SELECT COUNT(*) AS cnt FROM prices WHERE ykiho = ? AND cur_amt > 0').bind(initialHospitalYkiho).first();
+      robotsMeta = (pCnt?.cnt || 0) >= 3 ? 'index, follow' : 'noindex, follow';
       if (hSeo?.yadm_nm) {
-        seoTitle = `${hSeo.yadm_nm} 비급여 진료비 가격표 · 얼마케어`;
-        seoDesc = `${hSeo.sido_nm || ''} ${hSeo.sggu_nm || ''} ${hSeo.yadm_nm}의 심평원 공식 비급여 진료비 전체 가격표를 로그인 없이 바로 확인하세요.`;
+        seoTitle = `${hSeo.yadm_nm} 비급여 진료비 가격표 (2026) · 얼마케어`;
+        seoDesc = `${hSeo.sido_nm || ''} ${hSeo.sggu_nm || ''} ${hSeo.yadm_nm}의 심평원 공식 비급여 진료비 ${pCnt?.cnt || 0}개 항목 전체 가격표를 로그인 없이 바로 확인하세요.`;
       }
     } else if (initialItem) {
+      canonicalUrl = `https://ulmacare.com/${encodeURIComponent(initialSido)}/${encodeURIComponent(initialItem)}`;
       const seoItemRow = await env.DB.prepare('SELECT npay_kor_nm FROM items WHERE npay_cd = ?').bind(initialItem).first();
+      const itemCnt = await env.DB.prepare(
+        'SELECT COUNT(DISTINCT p.ykiho) AS cnt FROM prices p JOIN hospitals h ON p.ykiho = h.ykiho WHERE p.npay_cd = ? AND h.sido_cd = ? AND p.cur_amt > 0'
+      ).bind(initialItem, initialSido).first();
+      robotsMeta = (itemCnt?.cnt || 0) >= 3 ? 'index, follow' : 'noindex, follow';
       if (seoItemRow?.npay_kor_nm) {
         seoTitle = `${sidoNameSeo} ${seoItemRow.npay_kor_nm} 비급여 가격 비교 · 얼마케어`;
         seoDesc = `${sidoNameSeo} 지역 ${seoItemRow.npay_kor_nm} 심평원 공식 비급여 진료비 최저가·평균가 비교 및 총치료비 자동 계산기.`;
@@ -2656,7 +3019,7 @@ export default {
     }
 
     return new Response(
-      renderAppHtml({ seoTitle, seoDesc, seoUrl: url.href, initialSido, initialItem, initialSggu, initialHospitalYkiho }),
+      renderAppHtml({ seoTitle, seoDesc, seoUrl: url.href, canonicalUrl, robotsMeta, seoJsonLd: '', seoSectionHtml: '', initialSido, initialItem, initialSggu, initialHospitalYkiho }),
       { headers: { 'content-type': 'text/html; charset=utf-8' } }
     );
   },
