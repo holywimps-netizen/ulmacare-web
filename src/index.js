@@ -1,5 +1,5 @@
 /**
- * 얼마케어 (ulmacare.com) v4.0.1 — 애드센스·검색 유입 완성판: 실전 진료비 절약 가이드 6편(/guides + /guides/{slug}) + Article JSON-LD + 홈 가이드 카드 + 사이트맵 자동 반영
+ * 얼마케어 (ulmacare.com) v4.0.2 — 애드센스·검색 유입 완성판: 실전 진료비 절약 가이드 6편(/guides + /guides/{slug}) + Article JSON-LD + 홈 가이드 카드 + 사이트맵 자동 반영
  * - ①~④ 번호 제거: 상단 통합 검색창 + 지역(시·도/구) + 인기 6개 원터치 칩 + '진료과 전체(753)' 접기/펼치기
  * - 인기 6대 항목별 '쉬운 대표 옵션 칩' 3~6개 즉시 노출 (지르코니아/PFM, 허리/목/무릎 MRI, 싱그릭스/스카이조스터 등)
  * - 총치료비 계산기 기본 1줄 요약 바(횟수 조절 ▾) + AI 쉽게 풀이 기본 1줄(자세히 ▾) -> 모바일에서 첫 병원 카드 즉시 도달
@@ -373,7 +373,7 @@ async function callHiraApi(operation, params, apiKey, timeoutMs = 13000) {
     try {
       const res = await fetch(url, {
         signal: controller.signal,
-        headers: { 'User-Agent': 'UlmaCare/4.0.1 (Cloudflare Workers)' },
+        headers: { 'User-Agent': 'UlmaCare/4.0.2 (Cloudflare Workers)' },
       });
       clearTimeout(timer);
       if (!res.ok) {
@@ -1608,9 +1608,13 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       <!-- Popular 6 Quick Chips + '진료과 전체보기' Toggle Button -->
       <div id="popularChips" class="flex flex-wrap gap-1.5 sm:gap-2"></div>
 
-      <!-- Easy Sub-Option Chips for Active Popular Category (e.g. 지르코니아/PFM or 허리/목/무릎 MRI) -->
-      <div id="quickOptionsWrap" class="hidden pt-1 border-t border-slate-100">
-        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5" id="quickOptionsList"></div>
+      <!-- Easy Sub-Option Chips (Visually indented sub-panel so it's unmistakably a child of the selected category) -->
+      <div id="quickOptionsWrap" class="hidden rounded-xl bg-slate-50 border border-slate-200/90 px-3 py-2 space-y-1.5">
+        <div class="flex items-center gap-1.5 text-xs font-extrabold text-blue-700">
+          <span class="inline-flex items-center justify-center w-4 h-4 rounded bg-blue-100 text-blue-700 text-[11px]">↳</span>
+          <span id="quickOptionsTitle">세부 종류 선택</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5" id="quickOptionsList"></div>
       </div>
 
       <!-- Collapsible 2-Step Department -> Specific Item Picker (Hidden by default; opens via '진료과 전체' or '+ 더보기') -->
@@ -1670,7 +1674,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
             </div>
             <div class="min-w-0">
               <span id="aiBadgeLabel" class="text-xs sm:text-sm font-extrabold text-blue-700 bg-blue-100 px-2 py-0.5 rounded-md inline-block">AI 쉽게 풀이</span>
-              <span id="aiCodeTag" class="hidden sm:inline text-xs font-semibold text-slate-400 ml-1"></span>
+              <span id="aiCodeTag" class="hidden sm:inline-block text-xs font-semibold text-slate-400 ml-1 whitespace-nowrap"></span>
             </div>
           </div>
           <button id="toggleAiDetailBtn" type="button" aria-expanded="false"
@@ -2129,22 +2133,32 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       }
     }
 
+    const SUB_TITLES = {
+      dosu: '도수·통증 세부 치료 선택',
+      mri: 'MRI 촬영 부위 선택',
+      implant: '임플란트 보철 재료 선택',
+      shingles: '대상포진 백신 종류 선택',
+      flu: '독감(백신) 제품 종류 선택',
+      ultrasound: '초음파 검사 부위 선택',
+    };
     function renderQuickOptions() {
       const wrap = document.getElementById('quickOptionsWrap');
       const listEl = document.getElementById('quickOptionsList');
+      const titleEl = document.getElementById('quickOptionsTitle');
       const tab = POPULAR_TABS.find((t) => t.slug === state.activeCatSlug);
       if (!tab || !tab.quickOptions || !tab.quickOptions.length) {
         wrap.classList.add('hidden');
         return;
       }
       wrap.classList.remove('hidden');
+      if (titleEl) titleEl.textContent = SUB_TITLES[tab.slug] || (tab.label + ' 세부 종류 선택');
       const optsHtml = tab.quickOptions.map((opt) => {
         const active = state.item === opt.code;
-        return '<button type="button" data-opt-code="' + opt.code + '" class="px-3 py-1.5 rounded-full text-xs sm:text-sm font-bold border shrink-0 transition ' +
-          (active ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50') + '">' +
-          opt.label + '</button>';
+        return '<button type="button" data-opt-code="' + opt.code + '" class="px-2.5 py-1 rounded-lg text-xs font-bold border shrink-0 transition ' +
+          (active ? 'bg-blue-100 text-blue-800 border-blue-500 ring-1 ring-blue-500/30' : 'bg-white text-slate-700 border-slate-300 hover:border-blue-300 hover:text-blue-700') + '">' +
+          (active ? '✓ ' : '') + opt.label + '</button>';
       }).join('');
-      const moreHtml = '<button type="button" id="quickMoreBtn" class="px-3 py-1.5 rounded-full text-xs sm:text-sm font-bold border border-blue-200 bg-blue-50 text-blue-700 shrink-0 hover:bg-blue-100 transition">+ 다른 세부항목</button>';
+      const moreHtml = '<button type="button" id="quickMoreBtn" class="px-2.5 py-1 rounded-lg text-xs font-bold border border-dashed border-blue-300 bg-white text-blue-700 shrink-0 hover:bg-blue-50 transition">+ 다른 세부항목</button>';
       listEl.innerHTML = optsHtml + moreHtml;
 
       listEl.querySelectorAll('button[data-opt-code]').forEach((b) => {
