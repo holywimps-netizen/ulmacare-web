@@ -1,5 +1,5 @@
 /**
- * 얼마케어 (ulmacare.com) v4.1.1 — 애드센스·검색 유입 완성판: 실전 진료비 절약 가이드 6편(/guides + /guides/{slug}) + Article JSON-LD + 홈 가이드 카드 + 사이트맵 자동 반영
+ * 얼마케어 (ulmacare.com) v4.1.2 — 애드센스·검색 유입 완성판: 실전 진료비 절약 가이드 6편(/guides + /guides/{slug}) + Article JSON-LD + 홈 가이드 카드 + 사이트맵 자동 반영
  * - ①~④ 번호 제거: 상단 통합 검색창 + 지역(시·도/구) + 인기 6개 원터치 칩 + '진료과 전체(753)' 접기/펼치기
  * - 인기 6대 항목별 '쉬운 대표 옵션 칩' 3~6개 즉시 노출 (지르코니아/PFM, 허리/목/무릎 MRI, 싱그릭스/스카이조스터 등)
  * - 총치료비 계산기 기본 1줄 요약 바(횟수 조절 ▾) + AI 쉽게 풀이 기본 1줄(자세히 ▾) -> 모바일에서 첫 병원 카드 즉시 도달
@@ -373,7 +373,7 @@ async function callHiraApi(operation, params, apiKey, timeoutMs = 13000) {
     try {
       const res = await fetch(url, {
         signal: controller.signal,
-        headers: { 'User-Agent': 'UlmaCare/4.1.1 (Cloudflare Workers)' },
+        headers: { 'User-Agent': 'UlmaCare/4.1.2 (Cloudflare Workers)' },
       });
       clearTimeout(timer);
       if (!res.ok) {
@@ -1446,6 +1446,17 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
     input[type="range"] { -webkit-appearance: none; appearance: none; background: transparent; cursor: pointer; }
     input[type="range"]::-webkit-slider-runnable-track { height: 10px; border-radius: 999px; background: #334155; }
     input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; border-radius: 999px; background: #3B82F6; border: 3px solid #fff; margin-top: -7px; }
+    @keyframes ulmaFlash {
+      0% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.45); border-color: #3B82F6; }
+      50% { box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.16); border-color: #2563EB; }
+      100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0); }
+    }
+    @keyframes ulmaFade {
+      from { opacity: 0.35; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .result-flash { animation: ulmaFlash 0.85s ease-out; }
+    .result-fade { animation: ulmaFade 0.28s ease-out; }
   </style>
 </head>
 <body class="min-h-screen pb-32">
@@ -1678,7 +1689,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
         </div>
       </section>
 
-      <section class="lg:col-span-7 bg-white rounded-2xl p-3 sm:p-4 shadow-sm border border-slate-200/80 space-y-2.5">
+      <section id="statsCard" class="lg:col-span-7 bg-white rounded-2xl p-3 sm:p-4 shadow-sm border border-slate-200/80 space-y-2.5">
         <div class="flex items-center justify-between gap-2">
           <div class="min-w-0">
             <h2 id="statsTitle" class="text-sm sm:text-base font-extrabold text-slate-900 truncate">시세 분포</h2>
@@ -2370,7 +2381,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
           renderQuickOptions();
           renderDeptSelect();
           renderItemSelect(false);
-          loadPrices();
+          loadPrices(true);
         });
       });
       const toggleBtn = document.getElementById('toggleDeptPickerBtn');
@@ -2415,7 +2426,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
           state.visibleCount = PAGE_SIZE;
           renderQuickOptions();
           renderItemSelect(false);
-          loadPrices();
+          loadPrices(true);
         });
       });
       const moreBtn = document.getElementById('quickMoreBtn');
@@ -2454,7 +2465,27 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       seoSec.classList.toggle('hidden', !matchesInitial);
     }
 
-    async function loadPrices() {
+    function scrollAndFlash(targetId, flashId) {
+      const target = document.getElementById(targetId);
+      if (target) {
+        const y = Math.max(0, target.getBoundingClientRect().top + window.scrollY - 74);
+        window.scrollTo({ top: y, behavior: 'smooth' });
+      }
+      const flashEl = document.getElementById(flashId || targetId);
+      if (flashEl) {
+        flashEl.classList.remove('result-flash');
+        void flashEl.offsetWidth;
+        flashEl.classList.add('result-flash');
+      }
+      const listEl = document.getElementById('hospitalList');
+      if (targetId === 'itemResultsContainer' && listEl) {
+        listEl.classList.remove('result-fade');
+        void listEl.offsetWidth;
+        listEl.classList.add('result-fade');
+      }
+    }
+
+    async function loadPrices(shouldScroll = false) {
       if (!state.item) return;
       syncSeoSummaryVisibility();
       const mySeq = ++priceReqSeq;
@@ -2497,6 +2528,9 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
         renderSgguSelect(data.sgguList || []);
         syncUrlWithState(data);
         renderPrices();
+        if (shouldScroll) {
+          scrollAndFlash('itemResultsContainer', 'statsCard');
+        }
       } catch (e) {
         if ((e && e.name === 'AbortError') || mySeq !== priceReqSeq) return;
         listEl.innerHTML =
@@ -2788,7 +2822,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       renderQuickOptions();
       renderDeptSelect();
       renderItemSelect(false);
-      loadPrices();
+      loadPrices(true);
     }
 
     function triggerFirstItemMatch() {
@@ -2857,7 +2891,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       state.sggu = 'ALL';
       state.sgguName = '';
       state.visibleCount = PAGE_SIZE;
-      loadPrices();
+      loadPrices(true);
     });
     document.getElementById('sgguSelect').addEventListener('change', (e) => {
       state.userInteracted = true;
@@ -2865,7 +2899,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       const opt = e.target.options[e.target.selectedIndex];
       state.sgguName = state.sggu === 'ALL' ? '' : (opt ? opt.textContent : '');
       state.visibleCount = PAGE_SIZE;
-      loadPrices();
+      loadPrices(true);
     });
     document.getElementById('loadMoreBtn').addEventListener('click', () => {
       state.visibleCount += PAGE_SIZE;
@@ -3087,6 +3121,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
             openHospitalDetail(b.getAttribute('data-pick-hosp'), b.getAttribute('data-pick-nm'), b.getAttribute('data-pick-sido'));
           });
         });
+        scrollAndFlash('hospitalResultsContainer', 'hospitalResultsContainer');
         maybeShowPwaNudge();
       } catch (e) {
         resEl.innerHTML = '<div class="bg-white rounded-2xl p-6 text-center border border-rose-200 text-sm text-slate-700">병원 검색 중 오류가 발생했어요. 다시 시도해 주세요.</div>';
@@ -3120,6 +3155,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
         state.hospFilterQuery = '';
         document.getElementById('hospPriceFilterInput').value = '';
         renderHospitalDetailTable();
+        scrollAndFlash('hospitalResultsContainer', 'hospitalDetailCard');
         maybeShowPwaNudge();
       } catch (e) {
         tableEl.innerHTML = '<div class="py-6 text-center text-sm text-rose-600">가격표를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.</div>';
@@ -3178,7 +3214,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
           renderPopularChips();
           renderQuickOptions();
           renderItemSelect(false);
-          loadPrices();
+          loadPrices(true);
         });
       });
     }
