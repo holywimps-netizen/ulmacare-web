@@ -1,5 +1,5 @@
 /**
- * 얼마케어 (ulmacare.com) v3.9 — /price/{항목}/{시도}/{구군} SSR SEO 랜딩 + 3곳 이상 조건부 index/sitemap.xml + 숫자 CTR 메타 + 지역 맞춤 요약·FAQPage·BreadcrumbList JSON-LD
+ * 얼마케어 (ulmacare.com) v4.0 — 애드센스·검색 유입 완성판: 실전 진료비 절약 가이드 6편(/guides + /guides/{slug}) + Article JSON-LD + 홈 가이드 카드 + 사이트맵 자동 반영
  * - ①~④ 번호 제거: 상단 통합 검색창 + 지역(시·도/구) + 인기 6개 원터치 칩 + '진료과 전체(753)' 접기/펼치기
  * - 인기 6대 항목별 '쉬운 대표 옵션 칩' 3~6개 즉시 노출 (지르코니아/PFM, 허리/목/무릎 MRI, 싱그릭스/스카이조스터 등)
  * - 총치료비 계산기 기본 1줄 요약 바(횟수 조절 ▾) + AI 쉽게 풀이 기본 1줄(자세히 ▾) -> 모바일에서 첫 병원 카드 즉시 도달
@@ -373,7 +373,7 @@ async function callHiraApi(operation, params, apiKey, timeoutMs = 13000) {
     try {
       const res = await fetch(url, {
         signal: controller.signal,
-        headers: { 'User-Agent': 'UlmaCare/3.9 (Cloudflare Workers)' },
+        headers: { 'User-Agent': 'UlmaCare/4.0 (Cloudflare Workers)' },
       });
       clearTimeout(timer);
       if (!res.ok) {
@@ -719,6 +719,379 @@ async function fetchHospitalPricesByName(env, yadmNm, sidoCd = '', targetYkiho =
   ).bind(cacheKey, validCount).run();
 
   return { source: 'live', fetched: validCount };
+}
+
+
+const GUIDE_ARTICLES = [
+  {
+    slug: 'dosu-cost-guide',
+    tag: '도수치료',
+    title: '도수치료 가격 차이 나는 이유와 10회 총치료비 아끼는 체크리스트 (2026)',
+    summary: '같은 동네에서도 1회 5만 원부터 25만 원까지 벌어지는 도수치료, 시간·치료 구성·실손보험 기준을 미리 확인하면 수십만 원을 아낄 수 있습니다.',
+    readMin: '3분 읽기',
+    ctaLabel: '우리 동네 도수치료 최저가 비교하기',
+    ctaHref: '/price/dosu',
+    body: `
+      <section class="space-y-2.5">
+        <h2 class="text-lg font-extrabold text-slate-900">1. 왜 병원마다 도수치료 가격이 3~4배씩 다를까요?</h2>
+        <p>도수치료는 건강보험이 적용되지 않는 대표적인 <strong>비급여 항목</strong>으로, 각 병원이 자체적으로 가격을 정해 건강보험심사평가원에 신고합니다. 실제 현장에서는 아래 세 가지 요소가 가격을 크게 좌우합니다.</p>
+        <ul class="list-disc pl-5 space-y-1.5">
+          <li><strong>1회 기준 시간 차이</strong>: 어떤 병원은 20~30분 기준 7만 원이고, 다른 병원은 50~60분 기준 15만 원입니다. 단순 1회 단가보다 <strong>분당 비용</strong>으로 따져봐야 정확합니다.</li>
+          <li><strong>체외충격파·운동치료 병행 여부</strong>: 도수치료 단독 금액인지, 체외충격파나 신장분사치료가 세트로 묶인 금액인지에 따라 청구액이 달라집니다.</li>
+          <li><strong>의료기관 종별 및 위치</strong>: 상급종합병원·전문병원·역세권 대형 통증의학과일수록 단가가 높고, 동네 정형외과·재활의학과 의원이 상대적으로 합리적인 경우가 많습니다.</li>
+        </ul>
+      </section>
+      <section class="space-y-2.5">
+        <h2 class="text-lg font-extrabold text-slate-900">2. 1회 단가가 아니라 '10회 총치료비'로 비교해야 하는 이유</h2>
+        <p>거북목·허리디스크·어깨 통증으로 도수치료를 시작하면 보통 주 1~2회씩 <strong>최소 5회~10회 이상</strong> 받는 경우가 많습니다. 1회 단가가 4만 원만 차이 나도 10회면 <strong>40만 원</strong>의 격차가 발생합니다. 얼마케어 상단의 총치료비 계산기를 10회로 맞춰두고 동네 의원들을 비교해 보세요.</p>
+      </section>
+      <section class="space-y-2.5">
+        <h2 class="text-lg font-extrabold text-slate-900">3. 방문 전 전화로 꼭 물어볼 3가지 질문</h2>
+        <div class="p-4 rounded-xl bg-blue-50 border border-blue-100 space-y-2 text-blue-950">
+          <div><strong>① 시간 확인:</strong> "도수치료 1회 기준 몇 분 진행되나요?"</div>
+          <div><strong>② 추가 비용 확인:</strong> "표시된 금액 외에 체외충격파나 주사 등 별도 비급여가 필수로 붙나요?"</div>
+          <div><strong>③ 실손보험 서류 확인:</strong> "실손 청구에 필요한 의사 소견서와 진료비 세부내역서 발급이 가능한가요?"</div>
+        </div>
+        <p>특히 3·4세대 실손보험 가입자는 연간 도수치료 횟수(최대 50회, 10회마다 병적 완화 소견 필요)와 자기부담금 비율(20~30%)이 있으므로 가입 약관을 함께 확인하는 것이 안전합니다.</p>
+      </section>
+    `,
+  },
+  {
+    slug: 'implant-price-guide',
+    tag: '치과·임플란트',
+    title: '임플란트 지르코니아·PFM 가격 비교와 추가 비용(뼈이식) 체크법',
+    summary: '임플란트는 보철물 재질과 뼈이식·맞춤 지대주 포함 여부에 따라 최종 견적이 크게 달라집니다. 만 65세 건강보험 혜택까지 한눈에 정리했습니다.',
+    readMin: '4분 읽기',
+    ctaLabel: '우리 동네 임플란트 최저가 비교하기',
+    ctaHref: '/price/implant',
+    body: `
+      <section class="space-y-2.5">
+        <h2 class="text-lg font-extrabold text-slate-900">1. 임플란트 보철물 재질별 특징과 가격대</h2>
+        <p>심평원 비급여 가격표에서 임플란트는 치아 머리 부분(크라운) 재질에 따라 항목이 나뉩니다. 최근에는 심미성과 강도가 모두 뛰어난 <strong>지르코니아(Zirconia)</strong>가 가장 대중적입니다.</p>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs sm:text-sm border border-slate-200 rounded-xl overflow-hidden">
+            <thead class="bg-slate-100 text-slate-700">
+              <tr><th class="p-2.5 text-left">보철 재질</th><th class="p-2.5 text-left">장점</th><th class="p-2.5 text-left">참고 사항</th></tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200">
+              <tr><td class="p-2.5 font-bold">지르코니아</td><td class="p-2.5">자연 치아와 비슷한 색상, 높은 강도</td><td class="p-2.5">가장 많이 선택하는 표준 옵션</td></tr>
+              <tr><td class="p-2.5 font-bold">PFM</td><td class="p-2.5">금속 위에 도자기 코팅, 합리적 가격</td><td class="p-2.5">강한 충격 시 겉면 도자기 파절 가능</td></tr>
+              <tr><td class="p-2.5 font-bold">메탈 / 골드</td><td class="p-2.5">내구성·생체친화성 우수(골드)</td><td class="p-2.5">심미성 낮아 주로 안쪽 어금니에 사용</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section class="space-y-2.5">
+        <h2 class="text-lg font-extrabold text-slate-900">2. 저가 이벤트 치과 상담 시 꼭 확인할 추가 비용 4가지</h2>
+        <p>심평원 공개가나 홍보 문구는 보통 <strong>'1치당 기본 식립'</strong> 기준입니다. 실제 상담에서는 아래 항목이 별도로 추가되는지 반드시 총액 견적서로 확인하세요.</p>
+        <ul class="list-disc pl-5 space-y-1.5">
+          <li><strong>뼈이식(골이식) 비용</strong>: 잇몸뼈가 부족한 경우 20만~60만 원 이상 추가될 수 있습니다.</li>
+          <li><strong>상악동 거상술</strong>: 위쪽 어금니 부위 뼈 높이가 부족할 때 추가되는 시술입니다.</li>
+          <li><strong>맞춤형 지대주(커스텀 어버트먼트)</strong>: 기성품 대신 개인 잇몸에 맞춘 지대주 선택 시 추가 비용이 발생합니다.</li>
+          <li><strong>수입 픽스처(오스템·덴티움 vs 스트라우만 등)</strong>: 국산과 스위스·스웨덴 수입 브랜드에 따라 단가 차이가 큽니다.</li>
+        </ul>
+      </section>
+      <section class="space-y-2.5">
+        <h2 class="text-lg font-extrabold text-slate-900">3. 만 65세 이상이라면 건강보험 임플란트부터 확인하세요</h2>
+        <p>만 65세 이상 건강보험 가입자(치아가 일부 남아있는 부분 무치악)는 <strong>평생 2개까지 본인부담률 30%</strong>로 건강보험 적용 임플란트를 받을 수 있습니다. 부모님 임플란트를 알아보신다면 비급여 비교 전에 급여 대상 해당 여부부터 치과에 확인해 보세요.</p>
+      </section>
+    `,
+  },
+  {
+    slug: 'mri-cost-guide',
+    tag: 'MRI·영상검사',
+    title: 'MRI 검사비 병원마다 2배 차이 나는 이유와 건강보험 적용 조건',
+    summary: '허리·목·무릎·뇌 MRI 검사비가 30만 원대부터 90만 원대까지 차이 나는 이유와, 급여(건강보험) 혜택을 받을 수 있는 조건을 정리했습니다.',
+    readMin: '3분 읽기',
+    ctaLabel: '우리 동네 MRI 최저가 비교하기',
+    ctaHref: '/price/mri',
+    body: `
+      <section class="space-y-2.5">
+        <h2 class="text-lg font-extrabold text-slate-900">1. MRI 비용을 결정하는 핵심 3가지</h2>
+        <ul class="list-disc pl-5 space-y-1.5">
+          <li><strong>장비 해상도 (1.5T vs 3.0T)</strong>: 3.0T(테슬라) 장비는 촬영 시간이 짧고 영상이 더 선명해 미세 병변 판독에 유리하지만 검사비가 10만~20만 원 더 비싼 편입니다.</li>
+          <li><strong>조영제 사용 여부</strong>: 혈관이나 종양·염증을 정밀하게 봐야 하는 경우 조영제를 투여하며, 조영제 포함 시 비급여 단가가 올라갑니다.</li>
+          <li><strong>병원 규모(종별)</strong>: 대학병원(상급종합병원)은 촬영료와 판독료가 가장 높고, 동네 영상의학과 의원이나 척추·관절 병원은 상대적으로 저렴합니다.</li>
+        </ul>
+      </section>
+      <section class="space-y-2.5">
+        <h2 class="text-lg font-extrabold text-slate-900">2. MRI도 건강보험(급여) 적용이 가능한 경우</h2>
+        <p>단순 건강검진이나 경미한 통증 확인 목적의 MRI는 비급여지만, 아래와 같이 <strong>의학적 필요성이 인정되는 질환 의심·추적 검사</strong>는 건강보험이 적용되어 본인부담금이 크게 줄어듭니다.</p>
+        <ul class="list-disc pl-5 space-y-1.5">
+          <li>뇌혈관 질환(뇌졸중·뇌동맥류 등), 뇌종양, 신경학적 이상 증상이 동반된 두통·어지럼증</li>
+          <li>암 진단·병기 결정·치료 후 추적 관찰</li>
+          <li>척추·관절 질환 중 급여 고시 기준에 해당하는 퇴행성·염증성·외상성 병변</li>
+        </ul>
+      </section>
+      <section class="space-y-2.5">
+        <h2 class="text-lg font-extrabold text-slate-900">3. 타 병원 진료 예정이라면 영상 CD·판독지 비용도 체크</h2>
+        <p>비교적 저렴한 영상의학과 의원에서 MRI를 찍고 대학병원으로 가져가는 분들도 많습니다. 이 경우 예약 시 <strong>"조영제·판독료 포함 금액인지, 타 병원 제출용 CD 발급비가 별도인지"</strong> 함께 확인하시면 헛걸음을 줄일 수 있습니다.</p>
+      </section>
+    `,
+  },
+  {
+    slug: 'shingles-vaccine-guide',
+    tag: '예방접종',
+    title: '대상포진 백신 싱그릭스 vs 스카이조스터 가격·효과·횟수 완벽 비교',
+    summary: '1회 접종 생백신과 2회 접종 사백신(싱그릭스)의 실제 총비용 차이와 보건소·지자체 무료 지원 확인 방법까지 알기 쉽게 정리했습니다.',
+    readMin: '3분 읽기',
+    ctaLabel: '우리 동네 대상포진 백신 가격 비교하기',
+    ctaHref: '/price/shingles',
+    body: `
+      <section class="space-y-2.5">
+        <h2 class="text-lg font-extrabold text-slate-900">1. 싱그릭스 vs 스카이조스터 핵심 비교</h2>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs sm:text-sm border border-slate-200 rounded-xl overflow-hidden">
+            <thead class="bg-slate-100 text-slate-700">
+              <tr><th class="p-2.5 text-left">구분</th><th class="p-2.5 text-left">싱그릭스 (사백신)</th><th class="p-2.5 text-left">스카이조스터·조스타박스 (생백신)</th></tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200">
+              <tr><td class="p-2.5 font-bold">접종 횟수</td><td class="p-2.5">총 2회 (2개월 간격)</td><td class="p-2.5">총 1회 완료</td></tr>
+              <tr><td class="p-2.5 font-bold">예방 효과</td><td class="p-2.5">매우 높음 (장기 지속)</td><td class="p-2.5">중등도 (시간 경과 시 감소)</td></tr>
+              <tr><td class="p-2.5 font-bold">총 비용대</td><td class="p-2.5">2회 합산 약 45만~60만 원</td><td class="p-2.5">1회 약 13만~20만 원</td></tr>
+              <tr><td class="p-2.5 font-bold">면역저하자</td><td class="p-2.5">접종 가능</td><td class="p-2.5">생백신이라 접종 제한</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section class="space-y-2.5">
+        <h2 class="text-lg font-extrabold text-slate-900">2. 싱그릭스 비교 시 반드시 '2회 총액'으로 확인하세요</h2>
+        <p>심평원 비급여 가격은 <strong>1회 접종 단가</strong> 기준입니다. 싱그릭스는 2회 맞아야 접종이 완료되므로, 얼마케어 총치료비 계산기를 <strong>2회 기준</strong>으로 놓고 비교하면 병원별 실제 지출 차이를 한눈에 볼 수 있습니다.</p>
+      </section>
+      <section class="space-y-2.5">
+        <h2 class="text-lg font-extrabold text-slate-900">3. 만 65세 이상 지자체 지원 사업 먼저 확인하기</h2>
+        <p>현재 전국 다수의 시·군·구 보건소에서 만 65세 이상 어르신이나 취약계층을 대상으로 대상포진 예방접종 비용을 무료 또는 일부 지원하고 있습니다. 병원에 예약하기 전 거주지 보건소에 올해 예산과 지원 대상 여부를 먼저 확인해 보세요.</p>
+      </section>
+    `,
+  },
+  {
+    slug: 'ultrasound-insurance-guide',
+    tag: '초음파·검진',
+    title: '복부·갑상선·심장 초음파, 건강보험(급여) vs 비급여 기준과 절약 팁',
+    summary: '똑같은 초음파 검사도 증상과 의사 소견에 따라 건강보험이 적용되거나 비급여로 청구됩니다. 불필요한 비용을 줄이는 핵심 기준을 정리했습니다.',
+    readMin: '3분 읽기',
+    ctaLabel: '우리 동네 초음파 가격 비교하기',
+    ctaHref: '/price/ultrasound',
+    body: `
+      <section class="space-y-2.5">
+        <h2 class="text-lg font-extrabold text-slate-900">1. 급여(건강보험)와 비급여를 가르는 가장 큰 기준</h2>
+        <p>초음파 검사는 <strong>'질환 의심 소견 유무'</strong>에 따라 급여 여부가 갈립니다. 복통·혈액검사 간수치 이상·갑상선 결절 추적·흉통 등 명확한 의학적 소견이 있어 의사가 진단을 위해 처방하는 초음파는 건강보험이 적용되어 부담이 크게 줄어듭니다. 반면 특별한 증상 없이 본인이 원해서 받는 <strong>단순 건강검진 목적</strong>은 비급여로 청구됩니다.</p>
+      </section>
+      <section class="space-y-2.5">
+        <h2 class="text-lg font-extrabold text-slate-900">2. 일반 초음파 vs 정밀(도플러) 초음파 차이</h2>
+        <p>같은 복부·심장 초음파라도 혈류를 함께 보는 도플러 검사나 정밀 초음파는 일반 초음파보다 비급여 단가가 1.5~2배가량 높습니다. 비급여로 검진 초음파를 예약할 때는 <strong>일반인지 정밀인지</strong>와 <strong>금식 필요 여부(복부 초음파는 보통 6~8시간 금식)</strong>를 미리 확인하세요.</p>
+      </section>
+      <section class="space-y-2.5">
+        <h2 class="text-lg font-extrabold text-slate-900">3. 동네 내과·영상의학과 의원 활용하기</h2>
+        <p>단순 건강검진이나 지방간·결절 여부 확인 목적의 비급여 초음파라면 상급종합병원보다 동네 내과·가정의학과·영상의학과 의원이 대기 시간도 짧고 비용도 훨씬 합리적인 경우가 많습니다.</p>
+      </section>
+    `,
+  },
+  {
+    slug: 'hospital-nonpayment-checklist',
+    tag: '진료비 절약',
+    title: '병원 가기 전 비급여 진료비 바가지 막는 5가지 실전 원칙',
+    summary: '심평원 공식 공개제도를 활용해 진료비를 수십만 원까지 아끼고, 방문 전후에 꼭 챙겨야 할 5가지 실전 원칙을 정리했습니다.',
+    readMin: '3분 읽기',
+    ctaLabel: '전국 753개 비급여 항목 바로 비교하기',
+    ctaHref: '/',
+    body: `
+      <section class="space-y-2.5">
+        <h2 class="text-lg font-extrabold text-slate-900">원칙 1. 모든 병원은 비급여 가격을 의무 공개합니다</h2>
+        <p>의료법에 따라 전국의 의원·치과의원·한의원·병원·종합병원은 주요 비급여 항목 가격을 건강보험심사평가원에 보고하고 원내 및 홈페이지에 고지해야 합니다. 방문 전에 얼마케어에서 지역 평균과 최저가를 10초만 확인해도 터무니없는 고가 청구를 피할 수 있습니다.</p>
+      </section>
+      <section class="space-y-2.5">
+        <h2 class="text-lg font-extrabold text-slate-900">원칙 2. 1회 단가가 아니라 '총치료비'로 계산하세요</h2>
+        <p>도수치료·체외충격파·임플란트·1인실 입원처럼 횟수나 개수가 누적되는 진료는 1회 단가 차이가 작아 보여도 총액에서는 수십만 원 차이가 납니다.</p>
+      </section>
+      <section class="space-y-2.5">
+        <h2 class="text-lg font-extrabold text-slate-900">원칙 3. 진단서·소견서 등 제증명 수수료는 상한액이 있습니다</h2>
+        <p>일반 진단서(상한 2만 원), 상해진단서, 입퇴원 확인서(상한 3천 원) 등 의료 제증명 수수료는 보건복지부가 상한 금액을 정해 두고 있습니다. 같은 서류를 여러 통 뗄 때는 사본 추가 발급이 더 저렴합니다.</p>
+      </section>
+      <section class="space-y-2.5">
+        <h2 class="text-lg font-extrabold text-slate-900">원칙 4. 1인실 상급병실료는 실손보험 1일 한도를 먼저 확인하세요</h2>
+        <p>입원 시 1인실·특실 차액은 실손보험 세대별로 1일 최대 10만 원(차액의 50%) 등 보상 한도가 정해져 있어, 병실료가 높은 병원일수록 본인 부담이 커집니다.</p>
+      </section>
+      <section class="space-y-2.5">
+        <h2 class="text-lg font-extrabold text-slate-900">원칙 5. 수납 후 '진료비 세부내역서'를 꼭 챙기세요</h2>
+        <p>일반 영수증에는 급여·비급여 총액만 적혀 있지만, <strong>진료비 세부내역서</strong>를 요청하면 어떤 항목에 얼마가 청구되었는지 항목별로 확인할 수 있어 실손보험 청구와 과다 청구 확인에 큰 도움이 됩니다.</p>
+      </section>
+    `,
+  },
+];
+
+function renderGuidesIndexPage() {
+  const title = '진료비 절약 실전 가이드 · 얼마케어';
+  const desc = '도수치료, 임플란트, MRI, 대상포진 백신, 초음파 등 비급여 진료비를 아끼는 실전 체크리스트와 건강보험 적용 기준을 알기 쉽게 정리했습니다.';
+  const cardsHtml = GUIDE_ARTICLES.map((g) => `
+    <a href="/guides/${g.slug}" class="block bg-white hover:border-blue-400 hover:shadow-md rounded-2xl p-5 border border-slate-200 shadow-sm transition space-y-2">
+      <div class="flex items-center justify-between gap-2 text-xs">
+        <span class="font-bold text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full">${escapeHtml(g.tag)}</span>
+        <span class="text-slate-400 font-semibold">${escapeHtml(g.readMin)}</span>
+      </div>
+      <h2 class="text-base sm:text-lg font-extrabold text-slate-900 leading-snug">${escapeHtml(g.title)}</h2>
+      <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">${escapeHtml(g.summary)}</p>
+      <div class="text-xs font-bold text-blue-600 pt-1">자세히 읽기 ›</div>
+    </a>
+  `).join('');
+
+  return `<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(title)}</title>
+  <meta name="description" content="${escapeHtml(desc)}" />
+  <meta property="og:title" content="${escapeHtml(title)}" />
+  <meta property="og:description" content="${escapeHtml(desc)}" />
+  <meta property="og:url" content="https://ulmacare.com/guides" />
+  <link rel="canonical" href="https://ulmacare.com/guides" />
+  <meta name="robots" content="index, follow" />
+  <meta name="theme-color" content="#1D4ED8" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap');
+    body { font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif; background: #F4F6F9; color: #191F28; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <header class="sticky top-0 z-30 bg-gradient-to-r from-blue-800 via-blue-700 to-indigo-800 border-b border-sky-300/30 shadow-md">
+    <div class="max-w-4xl mx-auto px-4 h-[64px] flex items-center justify-between gap-2">
+      <a href="/" class="flex items-center gap-2.5 text-white">
+        <span class="font-extrabold text-xl tracking-tight">얼마케어</span>
+        <span class="text-xs font-bold px-2 py-0.5 rounded-md bg-white/15 text-sky-100 border border-white/25">절약 가이드</span>
+      </a>
+      <a href="/" class="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-sm font-bold transition">← 진료비 비교로</a>
+    </div>
+  </header>
+  <main class="max-w-4xl w-full mx-auto px-4 py-7 flex-1 space-y-5">
+    <div class="space-y-1.5">
+      <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900">진료비 아끼는 실전 가이드</h1>
+      <p class="text-sm sm:text-base text-slate-600">병원 가기 전 3분만 읽어두면 수십만 원의 비급여 지출을 줄일 수 있는 핵심 체크리스트입니다.</p>
+    </div>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">${cardsHtml}</div>
+  </main>
+  <footer class="max-w-4xl w-full mx-auto px-4 pb-10">
+    <div class="bg-slate-100 rounded-2xl p-4 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+      <div class="flex flex-wrap gap-3 font-semibold">
+        <a href="/about" class="hover:text-blue-700">서비스 소개</a>
+        <a href="/privacy" class="hover:text-blue-700">개인정보처리방침</a>
+        <a href="/terms" class="hover:text-blue-700">이용약관·면책</a>
+        <a href="/contact" class="hover:text-blue-700">문의·제휴</a>
+      </div>
+      <div>© 얼마케어 (ulmacare.com) · ${CONTACT_EMAIL}</div>
+    </div>
+  </footer>
+</body>
+</html>`;
+}
+
+function renderGuideArticlePage(slug) {
+  const g = GUIDE_ARTICLES.find((a) => a.slug === slug);
+  if (!g) return null;
+  const canonicalUrl = `https://ulmacare.com/guides/${g.slug}`;
+  const fullTitle = `${g.title} · 얼마케어`;
+  const jsonLd = JSON.stringify([
+    {
+      '@context': 'https://schema.org',
+      '@type': 'Article',
+      headline: g.title,
+      description: g.summary,
+      author: { '@type': 'Organization', name: '얼마케어 (ulmacare.com)' },
+      publisher: { '@type': 'Organization', name: '얼마케어' },
+      datePublished: '2026-12-11',
+      dateModified: '2026-12-11',
+      mainEntityOfPage: canonicalUrl,
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: '얼마케어 홈', item: 'https://ulmacare.com/' },
+        { '@type': 'ListItem', position: 2, name: '진료비 절약 가이드', item: 'https://ulmacare.com/guides' },
+        { '@type': 'ListItem', position: 3, name: g.title, item: canonicalUrl },
+      ],
+    },
+  ]).replace(/</g, '\\u003c');
+
+  const relatedHtml = GUIDE_ARTICLES.filter((x) => x.slug !== g.slug).slice(0, 3).map((r) => `
+    <a href="/guides/${r.slug}" class="block p-3.5 rounded-xl bg-slate-50 hover:bg-blue-50/60 border border-slate-200 transition">
+      <div class="text-xs font-bold text-blue-700">${escapeHtml(r.tag)}</div>
+      <div class="text-sm font-extrabold text-slate-900 mt-0.5 leading-snug">${escapeHtml(r.title)}</div>
+    </a>
+  `).join('');
+
+  return `<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(fullTitle)}</title>
+  <meta name="description" content="${escapeHtml(g.summary)}" />
+  <meta property="og:title" content="${escapeHtml(fullTitle)}" />
+  <meta property="og:description" content="${escapeHtml(g.summary)}" />
+  <meta property="og:url" content="${canonicalUrl}" />
+  <meta property="og:type" content="article" />
+  <link rel="canonical" href="${canonicalUrl}" />
+  <meta name="robots" content="index, follow" />
+  <meta name="theme-color" content="#1D4ED8" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <script type="application/ld+json">${jsonLd}</script>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap');
+    body { font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif; background: #F4F6F9; color: #191F28; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <header class="sticky top-0 z-30 bg-gradient-to-r from-blue-800 via-blue-700 to-indigo-800 border-b border-sky-300/30 shadow-md">
+    <div class="max-w-3xl mx-auto px-4 h-[64px] flex items-center justify-between gap-2">
+      <a href="/" class="flex items-center gap-2.5 text-white">
+        <span class="font-extrabold text-xl tracking-tight">얼마케어</span>
+        <span class="text-xs font-bold px-2 py-0.5 rounded-md bg-white/15 text-sky-100 border border-white/25">절약 가이드</span>
+      </a>
+      <a href="/guides" class="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-sm font-bold transition">전체 가이드</a>
+    </div>
+  </header>
+  <main class="max-w-3xl w-full mx-auto px-4 py-7 flex-1 space-y-5">
+    <article class="bg-white rounded-2xl p-5 sm:p-8 shadow-sm border border-slate-200 space-y-6 text-sm sm:text-base text-slate-700 leading-relaxed">
+      <div class="border-b border-slate-200 pb-4 space-y-2">
+        <div class="flex items-center gap-2 text-xs">
+          <a href="/guides" class="font-bold text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full">${escapeHtml(g.tag)}</a>
+          <span class="text-slate-400 font-semibold">${escapeHtml(g.readMin)} · 2026년 12월 기준</span>
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 leading-snug">${escapeHtml(g.title)}</h1>
+        <p class="text-sm sm:text-base text-slate-600">${escapeHtml(g.summary)}</p>
+      </div>
+      ${g.body}
+      <div class="pt-3 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-gradient-to-r from-blue-50 to-indigo-50 p-4 rounded-2xl border border-blue-100">
+        <div>
+          <div class="text-sm font-extrabold text-blue-950">지금 바로 우리 동네 시세를 확인해 보세요</div>
+          <div class="text-xs text-slate-600 mt-0.5">심평원 공식 데이터 · 로그인 없이 10초 비교</div>
+        </div>
+        <a href="${g.ctaHref}" class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-extrabold shrink-0 transition">${escapeHtml(g.ctaLabel)} →</a>
+      </div>
+    </article>
+
+    <section class="bg-white rounded-2xl p-5 border border-slate-200 space-y-3">
+      <h2 class="text-base font-extrabold text-slate-900">함께 읽으면 좋은 진료비 가이드</h2>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">${relatedHtml}</div>
+    </section>
+  </main>
+  <footer class="max-w-3xl w-full mx-auto px-4 pb-10">
+    <div class="bg-slate-100 rounded-2xl p-4 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+      <div class="flex flex-wrap gap-3 font-semibold">
+        <a href="/about" class="hover:text-blue-700">서비스 소개</a>
+        <a href="/privacy" class="hover:text-blue-700">개인정보처리방침</a>
+        <a href="/terms" class="hover:text-blue-700">이용약관·면책</a>
+        <a href="/contact" class="hover:text-blue-700">문의·제휴</a>
+      </div>
+      <div>© 얼마케어 (ulmacare.com) · ${CONTACT_EMAIL}</div>
+    </div>
+  </footer>
+</body>
+</html>`;
 }
 
 function renderStaticPage(pageKey) {
@@ -1421,11 +1794,23 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
 
     ${seoSectionHtml || ''}
 
-    <!-- 5. HIRA Official Disclaimer & Trust Footer (4 Essential Pages + contact@ulmacare.com) -->
+    <!-- 4.5. Practical Non-Payment Fee Saving Guides Strip (SEO & AdSense Editorial Value) -->
+    <section class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80 space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <h2 class="text-sm sm:text-base font-extrabold text-slate-900">📖 병원 가기 전 꼭 읽는 진료비 절약 가이드</h2>
+        <a href="/guides" class="text-xs sm:text-sm font-bold text-blue-600 hover:underline shrink-0">전체 6편 보기 ›</a>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+        ${GUIDE_ARTICLES.map((g) => `<a href="/guides/${g.slug}" class="block p-3 rounded-xl bg-slate-50 hover:bg-blue-50/70 border border-slate-200/80 transition"><div class="text-[11px] font-bold text-blue-700">${escapeHtml(g.tag)}</div><div class="text-xs sm:text-sm font-extrabold text-slate-900 mt-0.5 leading-snug line-clamp-2">${escapeHtml(g.title)}</div></a>`).join('')}
+      </div>
+    </section>
+
+    <!-- 5. HIRA Official Disclaimer & Trust Footer (Guides + 4 Essential Pages + contact@ulmacare.com) -->
     <footer class="bg-slate-100 rounded-2xl p-4 sm:p-5 border border-slate-200 space-y-3 text-xs sm:text-sm text-slate-600 leading-relaxed">
       <div class="font-extrabold text-slate-800">데이터 출처 및 면책 안내</div>
       <p>본 정보는 <strong>건강보험심사평가원 비급여 진료비 공개 자료</strong> 기준이며, 심평원 신고 시점과 실제 현장 진료비는 환자의 상태 및 추가 재료·검사·시술 여부에 따라 달라질 수 있으므로 <strong>정확한 최종 비용은 방문 전 병원에 직접 확인해 주세요.</strong></p>
       <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-2 border-t border-slate-200/80 text-xs sm:text-sm font-bold text-slate-700">
+        <a href="/guides" class="text-blue-700 hover:underline transition">절약 가이드</a>
         <a href="/about" class="hover:text-blue-700 transition">서비스 소개·출처</a>
         <a href="/privacy" class="hover:text-blue-700 transition">개인정보처리방침</a>
         <a href="/terms" class="hover:text-blue-700 transition">이용약관·면책</a>
@@ -2613,9 +2998,27 @@ export default {
       return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
     }
 
+    if (path === '/guides' || path === '/guides/') {
+      return new Response(renderGuidesIndexPage(), {
+        headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=3600' },
+      });
+    }
+    if (path.startsWith('/guides/')) {
+      const gSlug = decodeURIComponent(path.slice('/guides/'.length)).replace(/\/+$/, '');
+      const gHtml = renderGuideArticlePage(gSlug);
+      if (gHtml) {
+        return new Response(gHtml, {
+          headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=3600' },
+        });
+      }
+      return Response.redirect('https://ulmacare.com/guides', 302);
+    }
+
     if (path === '/sitemap.xml') {
       const locSet = new Set([
         'https://ulmacare.com/',
+        'https://ulmacare.com/guides',
+        ...GUIDE_ARTICLES.map((g) => `https://ulmacare.com/guides/${g.slug}`),
         'https://ulmacare.com/about',
         'https://ulmacare.com/privacy',
         'https://ulmacare.com/terms',
