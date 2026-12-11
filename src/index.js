@@ -301,14 +301,18 @@ function getGuideForItem(itemRow) {
   };
 }
 
-function jsonRes(data, status = 200, maxAge = 120) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: {
-      'content-type': 'application/json; charset=utf-8',
-      'cache-control': `public, max-age=${maxAge}`,
-    },
-  });
+function jsonRes(data, status = 200, maxAge = 120, sMaxAge = 0, noEdgeCache = false) {
+  const cc = maxAge <= 0
+    ? 'no-store'
+    : (sMaxAge > 0 ? `public, max-age=${maxAge}, s-maxage=${sMaxAge}` : `public, max-age=${maxAge}`);
+  const headers = {
+    'content-type': 'application/json; charset=utf-8',
+    'cache-control': cc,
+  };
+  if (noEdgeCache || status !== 200 || maxAge <= 0) {
+    headers['x-ulma-nocache'] = '1';
+  }
+  return new Response(JSON.stringify(data), { status, headers });
 }
 
 function escapeHtml(s = '') {
@@ -394,21 +398,34 @@ async function callHiraApi(operation, params, apiKey, timeoutMs = 13000) {
   return { ok: false, error: lastError };
 }
 
+let _schemaReady = false;
+let _itemsLoaded = false;
+
 async function ensureCacheTable(db) {
-  await db
-    .prepare(
+  if (_schemaReady) return;
+  await db.batch([
+    db.prepare(
       `CREATE TABLE IF NOT EXISTS cache_log (
         cache_key TEXT PRIMARY KEY,
         row_count INTEGER DEFAULT 0,
         fetched_at TEXT DEFAULT CURRENT_TIMESTAMP
       )`
-    )
-    .run();
+    ),
+    db.prepare('CREATE INDEX IF NOT EXISTS idx_prices_npay_amt ON prices(npay_cd, cur_amt)'),
+    db.prepare('CREATE INDEX IF NOT EXISTS idx_prices_ykiho_amt ON prices(ykiho, cur_amt)'),
+    db.prepare('CREATE INDEX IF NOT EXISTS idx_hospitals_sido_sggu ON hospitals(sido_cd, sggu_cd, sggu_nm)'),
+    db.prepare('CREATE INDEX IF NOT EXISTS idx_hospitals_sido_sggunm ON hospitals(sido_cd, sggu_nm)'),
+    db.prepare('CREATE INDEX IF NOT EXISTS idx_hospitals_yadm_nm ON hospitals(yadm_nm)'),
+    db.prepare('CREATE INDEX IF NOT EXISTS idx_items_popular ON items(is_popular DESC, npay_cd ASC)'),
+  ]);
+  _schemaReady = true;
 }
 
 async function ensureAllItemsLoaded(env) {
+  if (_itemsLoaded) return { synced: false, count: 753 };
   const cntRow = await env.DB.prepare('SELECT COUNT(*) AS cnt FROM items').first();
   if ((cntRow?.cnt || 0) >= 200 || !env.HIRA_API_KEY) {
+    if ((cntRow?.cnt || 0) >= 200) _itemsLoaded = true;
     return { synced: false, count: cntRow?.cnt || 0 };
   }
 
@@ -3289,10 +3306,47 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
 </html>`;
 }
 
+function getEdgeCacheTtl(path) {
+  if (path === '/sitemap.xml') return 21600;
+  if (path.startsWith('/price/')) return 21600;
+  if (path.startsWith('/hospital/')) return 21600;
+  if (path === '/api/prices' || path === '/api/hospital-search' || path === '/api/hospital-prices') return 21600;
+  if (path === '/api/meta' || path === '/') return 3600;
+  return 0;
+}
+
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname;
+    const edgeTtl = request.method === 'GET' ? getEdgeCacheTtl(path) : 0;
+    const edgeCache = (edgeTtl > 0 && typeof caches !== 'undefined' && caches.default) ? caches.default : null;
+    const cacheKey = edgeCache ? new Request(url.toString(), { method: 'GET' }) : null;
+
+    if (edgeCache && cacheKey) {
+      const cachedRes = await edgeCache.match(cacheKey);
+      if (cachedRes) return cachedRes;
+    }
+
+    const res = await this.handleFetch(request, env, url, path);
+
+    if (edgeCache && cacheKey && res.status === 200 && res.headers.get('x-ulma-nocache') !== '1') {
+      const toCache = new Response(res.body, res);
+      if (!toCache.headers.has('cache-control')) {
+        toCache.headers.set('cache-control', `public, max-age=300, s-maxage=${edgeTtl}`);
+      }
+      const cloned = toCache.clone();
+      if (ctx && typeof ctx.waitUntil === 'function') {
+        ctx.waitUntil(edgeCache.put(cacheKey, cloned));
+      } else {
+        await edgeCache.put(cacheKey, cloned);
+      }
+      return toCache;
+    }
+    return res;
+  },
+
+  async handleFetch(request, env, url, path) {
 
     if (path === '/manifest.webmanifest') return new Response(MANIFEST_JSON, { headers: { 'content-type': 'application/manifest+json; charset=utf-8' } });
     if (path === '/icon.svg') return new Response(ICON_SVG, { headers: { 'content-type': 'image/svg+xml' } });
@@ -3318,6 +3372,10 @@ export default {
         });
       }
       return Response.redirect('https://ulmacare.com/guides', 302);
+    }
+
+    if (env.DB) {
+      await ensureCacheTable(env.DB);
     }
 
     if (path === '/sitemap.xml') {
@@ -3375,7 +3433,7 @@ export default {
 
       const xmlUrls = [...locSet].map((u) => `<url><loc>${u}</loc></url>`).join('');
       return new Response(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${xmlUrls}</urlset>`, {
-        headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=1800' },
+        headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=1800, s-maxage=21600' },
       });
     }
 
@@ -3406,7 +3464,7 @@ export default {
         await fetchHospitalPricesByName(env, q, sido === 'ALL' ? '' : sido, '');
         rows = await queryDb();
       }
-      return jsonRes({ hospitals: rows }, 200, 120);
+      return jsonRes({ hospitals: rows }, 200, 300, 21600, rows.length === 0);
     }
 
     if (path === '/api/hospital-prices') {
@@ -3439,7 +3497,7 @@ export default {
          ORDER BY i.is_popular DESC, i.npay_kor_nm ASC LIMIT 300`
       ).bind(ykiho).all();
 
-      return jsonRes({ hospital: hosp || null, prices: pricesRes.results || [] }, 200, 120);
+      return jsonRes({ hospital: hosp || null, prices: pricesRes.results || [] }, 200, 300, 21600, (pricesRes.results || []).length === 0);
     }
 
     if (path === '/api/meta') {
@@ -3455,7 +3513,7 @@ export default {
         sidos: SIDO_LIST,
         items: leafItems,
         totals: { hospitals: hospCnt?.cnt || 0, prices: priceCnt?.cnt || 0 },
-      }, 200, 60);
+      }, 200, 300, 3600, leafItems.length === 0);
     }
 
     if (path === '/api/prices') {
@@ -3552,7 +3610,7 @@ export default {
             item: synthItem,
             guide: getGuideForItem(synthItem),
             hospitals: tagged,
-          }, 200, source === 'error' ? 0 : 120);
+          }, 200, source === 'error' ? 0 : 300, 21600, source === 'error' || tagged.length === 0);
         }
       }
 
@@ -3634,7 +3692,7 @@ export default {
         item: itemRow,
         guide: getGuideForItem(itemRow),
         hospitals: hospRes.results || [],
-      }, 200, source === 'error' ? 0 : 120);
+      }, 200, source === 'error' ? 0 : 300, 21600, source === 'error' || (hospRes.results || []).length === 0);
     }
 
     const parts = path.split('/').filter(Boolean);
@@ -3650,83 +3708,90 @@ export default {
 
         let matchedSgguCd = 'ALL';
         let matchedSgguNm = '';
-        if (sidoObj && sgguSeg) {
-          const sgguRow = await env.DB.prepare(
-            `SELECT sggu_cd, sggu_nm FROM hospitals
-             WHERE sido_cd = ? AND (sggu_nm = ? OR sggu_cd = ?) AND sggu_nm != '' AND sggu_nm != '전체' LIMIT 1`
-          ).bind(sidoObj.cd, sgguSeg, sgguSeg).first();
-          if (sgguRow) {
-            matchedSgguCd = sgguRow.sggu_cd;
-            matchedSgguNm = sgguRow.sggu_nm;
-          } else {
-            matchedSgguNm = sgguSeg;
-          }
-        }
-
         let hospitals = [];
         let sidoAvg = 0;
         let siblingDistricts = [];
 
-        if (sidoObj && matchedSgguNm) {
-          hospitals = (await env.DB.prepare(
-            `SELECT h.ykiho, h.yadm_nm, h.cl_cd_nm, h.sido_nm, h.sggu_nm, p.cur_amt
-             FROM prices p JOIN hospitals h ON p.ykiho = h.ykiho
-             WHERE p.npay_cd = ? AND h.sido_cd = ? AND (h.sggu_nm = ? OR h.sggu_cd = ?) AND p.cur_amt > 0
-             ORDER BY p.cur_amt ASC LIMIT 200`
-          ).bind(tab.defaultCode, sidoObj.cd, matchedSgguNm, matchedSgguCd).all()).results || [];
-
-          const sidoAvgRow = await env.DB.prepare(
-            `SELECT AVG(p.cur_amt) AS avg_amt FROM prices p JOIN hospitals h ON p.ykiho = h.ykiho
-             WHERE p.npay_cd = ? AND h.sido_cd = ? AND p.cur_amt > 0`
-          ).bind(tab.defaultCode, sidoObj.cd).first();
-          sidoAvg = Math.round(Number(sidoAvgRow?.avg_amt || 0));
-
-          const sibRows = (await env.DB.prepare(
-            `SELECT h.sggu_nm, COUNT(DISTINCT p.ykiho) AS cnt
-             FROM prices p JOIN hospitals h ON p.ykiho = h.ykiho
-             WHERE p.npay_cd = ? AND h.sido_cd = ? AND h.sggu_nm != '' AND h.sggu_nm != '전체' AND h.sggu_nm != ?
-             GROUP BY h.sggu_nm HAVING cnt >= 3 ORDER BY cnt DESC LIMIT 12`
-          ).bind(tab.defaultCode, sidoObj.cd, matchedSgguNm).all()).results || [];
-          siblingDistricts = sibRows.map((r) => ({
-            label: `${r.sggu_nm} (${r.cnt}곳)`,
-            href: `/price/${tab.slug}/${sidoObj.slug}/${encodeURIComponent(r.sggu_nm)}`,
-          }));
-        } else if (sidoObj) {
-          hospitals = (await env.DB.prepare(
-            `SELECT h.ykiho, h.yadm_nm, h.cl_cd_nm, h.sido_nm, h.sggu_nm, p.cur_amt
+        // v4.3 D1 최적화: 기존 4회 풀스캔 조인 쿼리 -> 단일 인덱스 쿼리 + 메모리 집계
+        if (sidoObj) {
+          const allSidoRows = (await env.DB.prepare(
+            `SELECT h.ykiho, h.yadm_nm, h.cl_cd_nm, h.sido_nm, h.sggu_cd, h.sggu_nm, p.cur_amt
              FROM prices p JOIN hospitals h ON p.ykiho = h.ykiho
              WHERE p.npay_cd = ? AND h.sido_cd = ? AND p.cur_amt > 0
-             ORDER BY p.cur_amt ASC LIMIT 200`
+             ORDER BY p.cur_amt ASC`
           ).bind(tab.defaultCode, sidoObj.cd).all()).results || [];
 
-          const distRows = (await env.DB.prepare(
-            `SELECT h.sggu_nm, COUNT(DISTINCT p.ykiho) AS cnt
-             FROM prices p JOIN hospitals h ON p.ykiho = h.ykiho
-             WHERE p.npay_cd = ? AND h.sido_cd = ? AND h.sggu_nm != '' AND h.sggu_nm != '전체'
-             GROUP BY h.sggu_nm HAVING cnt >= 3 ORDER BY cnt DESC LIMIT 15`
-          ).bind(tab.defaultCode, sidoObj.cd).all()).results || [];
-          siblingDistricts = distRows.map((r) => ({
-            label: `${r.sggu_nm} (${r.cnt}곳)`,
-            href: `/price/${tab.slug}/${sidoObj.slug}/${encodeURIComponent(r.sggu_nm)}`,
-          }));
+          if (allSidoRows.length) {
+            const totalAmt = allSidoRows.reduce((acc, r) => acc + Number(r.cur_amt || 0), 0);
+            sidoAvg = Math.round(totalAmt / allSidoRows.length);
+          }
+
+          if (sgguSeg) {
+            const matchedRow = allSidoRows.find(
+              (r) => r.sggu_nm && r.sggu_nm !== '전체' && (r.sggu_nm === sgguSeg || r.sggu_cd === sgguSeg)
+            );
+            if (matchedRow) {
+              matchedSgguCd = matchedRow.sggu_cd || 'ALL';
+              matchedSgguNm = matchedRow.sggu_nm;
+            } else {
+              matchedSgguNm = sgguSeg;
+            }
+            hospitals = allSidoRows
+              .filter((r) => r.sggu_nm === matchedSgguNm || (matchedSgguCd !== 'ALL' && r.sggu_cd === matchedSgguCd))
+              .slice(0, 200);
+          } else {
+            hospitals = allSidoRows.slice(0, 200);
+          }
+
+          const distMap = new Map();
+          for (const r of allSidoRows) {
+            if (!r.sggu_nm || r.sggu_nm === '전체') continue;
+            if (matchedSgguNm && r.sggu_nm === matchedSgguNm) continue;
+            let set = distMap.get(r.sggu_nm);
+            if (!set) {
+              set = new Set();
+              distMap.set(r.sggu_nm, set);
+            }
+            set.add(r.ykiho);
+          }
+          siblingDistricts = [...distMap.entries()]
+            .map(([sggu_nm, set]) => ({ sggu_nm, cnt: set.size }))
+            .filter((d) => d.cnt >= 3)
+            .sort((a, b) => b.cnt - a.cnt)
+            .slice(0, matchedSgguNm ? 12 : 15)
+            .map((r) => ({
+              label: `${r.sggu_nm} (${r.cnt}곳)`,
+              href: `/price/${tab.slug}/${sidoObj.slug}/${encodeURIComponent(r.sggu_nm)}`,
+            }));
         } else {
-          hospitals = (await env.DB.prepare(
-            `SELECT h.ykiho, h.yadm_nm, h.cl_cd_nm, h.sido_nm, h.sggu_nm, p.cur_amt
+          const allNatRows = (await env.DB.prepare(
+            `SELECT h.ykiho, h.yadm_nm, h.cl_cd_nm, h.sido_cd, h.sido_nm, h.sggu_nm, p.cur_amt
              FROM prices p JOIN hospitals h ON p.ykiho = h.ykiho
              WHERE p.npay_cd = ? AND p.cur_amt > 0
-             ORDER BY p.cur_amt ASC LIMIT 200`
+             ORDER BY p.cur_amt ASC`
           ).bind(tab.defaultCode).all()).results || [];
 
-          const provRows = (await env.DB.prepare(
-            `SELECT h.sido_cd, COUNT(DISTINCT p.ykiho) AS cnt
-             FROM prices p JOIN hospitals h ON p.ykiho = h.ykiho
-             WHERE p.npay_cd = ? AND p.cur_amt > 0
-             GROUP BY h.sido_cd HAVING cnt >= 3 ORDER BY cnt DESC`
-          ).bind(tab.defaultCode).all()).results || [];
-          siblingDistricts = provRows.map((r) => {
-            const so = SIDO_LIST.find((s) => s.cd === r.sido_cd);
-            return so ? { label: `${so.nm} (${r.cnt}곳)`, href: `/price/${tab.slug}/${so.slug}` } : null;
-          }).filter(Boolean);
+          hospitals = allNatRows.slice(0, 200);
+
+          const provMap = new Map();
+          for (const r of allNatRows) {
+            if (!r.sido_cd) continue;
+            let set = provMap.get(r.sido_cd);
+            if (!set) {
+              set = new Set();
+              provMap.set(r.sido_cd, set);
+            }
+            set.add(r.ykiho);
+          }
+          siblingDistricts = [...provMap.entries()]
+            .map(([sido_cd, set]) => ({ sido_cd, cnt: set.size }))
+            .filter((p) => p.cnt >= 3)
+            .sort((a, b) => b.cnt - a.cnt)
+            .map((r) => {
+              const so = SIDO_LIST.find((s) => s.cd === r.sido_cd);
+              return so ? { label: `${so.nm} (${r.cnt}곳)`, href: `/price/${tab.slug}/${so.slug}` } : null;
+            })
+            .filter(Boolean);
         }
 
         let canonicalUrl = `https://ulmacare.com/price/${tab.slug}`;
@@ -3757,7 +3822,7 @@ export default {
             initialSggu: matchedSgguCd,
             initialHospitalYkiho: '',
           }),
-          { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300' } }
+          { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=600, s-maxage=21600' } }
         );
       }
     }
@@ -3820,7 +3885,7 @@ export default {
 
     return new Response(
       renderAppHtml({ seoTitle, seoDesc, seoUrl: url.href, canonicalUrl, robotsMeta, seoJsonLd: '', seoSectionHtml: '', initialSido, initialItem, initialSggu, initialHospitalYkiho }),
-      { headers: { 'content-type': 'text/html; charset=utf-8' } }
+      { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': initialHospitalYkiho ? 'public, max-age=600, s-maxage=21600' : 'public, max-age=300, s-maxage=3600' } }
     );
   },
 
