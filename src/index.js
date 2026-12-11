@@ -1,5 +1,5 @@
 /**
- * 얼마케어 (ulmacare.com) v3.7 — 원바(One-Bar) 통합 검색 UX + 쉬운 옵션 칩 + 의원급(clCd/sgguCd) Cron 보강 + 0건 시·도 폴백 + URL 상태 동기화
+ * 얼마케어 (ulmacare.com) v3.8 — 병원명 직접 비급여 가격표 조회 + 첫 검색 후 1회성 PWA 설치 배너 + 푸터 필수 4종 페이지(/about,/privacy,/terms,/contact) + contact@ulmacare.com
  * - ①~④ 번호 제거: 상단 통합 검색창 + 지역(시·도/구) + 인기 6개 원터치 칩 + '진료과 전체(753)' 접기/펼치기
  * - 인기 6대 항목별 '쉬운 대표 옵션 칩' 3~6개 즉시 노출 (지르코니아/PFM, 허리/목/무릎 MRI, 싱그릭스/스카이조스터 등)
  * - 총치료비 계산기 기본 1줄 요약 바(횟수 조절 ▾) + AI 쉽게 풀이 기본 1줄(자세히 ▾) -> 모바일에서 첫 병원 카드 즉시 도달
@@ -373,7 +373,7 @@ async function callHiraApi(operation, params, apiKey, timeoutMs = 13000) {
     try {
       const res = await fetch(url, {
         signal: controller.signal,
-        headers: { 'User-Agent': 'UlmaCare/3.7 (Cloudflare Workers)' },
+        headers: { 'User-Agent': 'UlmaCare/3.8 (Cloudflare Workers)' },
       });
       clearTimeout(timer);
       if (!res.ok) {
@@ -608,7 +608,294 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
 });`;
 
-function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem, initialSggu }) {
+
+const CONTACT_EMAIL = 'contact@ulmacare.com';
+
+async function fetchHospitalPricesByName(env, yadmNm, sidoCd = '', targetYkiho = '') {
+  await ensureCacheTable(env.DB);
+  const cleanName = String(yadmNm || '').trim();
+  if (!cleanName || !env.HIRA_API_KEY) return { source: 'db_only', fetched: 0 };
+
+  const cacheKey = targetYkiho
+    ? `hosp:${targetYkiho}`
+    : `hospnm:${sidoCd || 'ALL'}:${cleanName}`;
+
+  const cached = await env.DB.prepare(
+    `SELECT cache_key, row_count, fetched_at FROM cache_log
+     WHERE cache_key = ? AND datetime(fetched_at) >= datetime('now', '-30 days')`
+  ).bind(cacheKey).first();
+  if (cached) return { source: 'cache', fetched: 0 };
+
+  const reqParams = { yadmNm: cleanName, pageNo: 1, numOfRows: targetYkiho ? 100 : 50 };
+  if (sidoCd && sidoCd !== 'ALL') reqParams.sidoCd = sidoCd;
+
+  let apiRes = await callHiraApi('getNonPaymentItemHospList2', reqParams, env.HIRA_API_KEY, 12000);
+  if (!apiRes.ok) {
+    apiRes = await callHiraApi('getNonPaymentItemHospList2', { ...reqParams, numOfRows: 30 }, env.HIRA_API_KEY, 10000);
+  }
+  if (!apiRes.ok) return { source: 'error', error: apiRes.error, fetched: 0 };
+
+  const hospStmts = [];
+  const priceStmts = [];
+  const itemStmts = [];
+  const seenItems = new Set();
+  let validCount = 0;
+
+  for (const block of apiRes.items) {
+    const ykiho = getXmlTag(block, 'ykiho');
+    const rYadmNm = getXmlTag(block, 'yadmNm');
+    const npayCd = getXmlTag(block, 'npayCd');
+    const npayKorNm = getXmlTag(block, 'npayKorNm') || npayCd;
+    const minPrc = parseIntSafe(getXmlTag(block, 'minPrc'));
+    const maxPrc = parseIntSafe(getXmlTag(block, 'maxPrc'));
+    const curAmt = minPrc > 0 ? minPrc : maxPrc;
+    if (!ykiho || !rYadmNm || !npayCd || curAmt <= 0 || isParentHeaderCode(npayCd)) continue;
+
+    if (!seenItems.has(npayCd)) {
+      seenItems.add(npayCd);
+      const c = classifyItem(npayKorNm);
+      itemStmts.push(
+        env.DB.prepare(
+          `INSERT OR IGNORE INTO items (npay_cd, item_slug, npay_kor_nm, display_nm, ai_summary, ai_tip, unit, default_qty, is_popular, domain_type)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'human')`
+        ).bind(npayCd, c.slug, npayKorNm, c.displayNm, c.summary, c.tip, c.unit, c.defaultQty, c.isPopular)
+      );
+    }
+
+    const rClCd = getXmlTag(block, 'clCd') || '';
+    const clCdNm = getXmlTag(block, 'clCdNm') || '병원';
+    const rSidoCd = getXmlTag(block, 'sidoCd') || sidoCd || '110000';
+    const rSidoNm = getXmlTag(block, 'sidoCdNm') || (SIDO_LIST.find((s) => s.cd === rSidoCd)?.nm || '');
+    const rSgguCd = getXmlTag(block, 'sgguCd') || '000000';
+    const sgguNm = getXmlTag(block, 'sgguCdNm') || '전체';
+    const regionSlug = `r-${rSidoCd}-${rSgguCd}`;
+    const adtFrDd = getXmlTag(block, 'adtFrDd');
+    const adtEndDd = getXmlTag(block, 'adtEndDd');
+    const rangeNote =
+      minPrc > 0 && maxPrc > 0 && minPrc !== maxPrc
+        ? `최저 ${minPrc.toLocaleString('ko-KR')}원 ~ 최고 ${maxPrc.toLocaleString('ko-KR')}원`
+        : '';
+
+    hospStmts.push(
+      env.DB.prepare(
+        `INSERT INTO hospitals (ykiho, yadm_nm, cl_cd, cl_cd_nm, sido_cd, sido_nm, sggu_cd, sggu_nm, region_slug, domain_type)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'human')
+         ON CONFLICT(ykiho) DO UPDATE SET
+           yadm_nm = excluded.yadm_nm,
+           cl_cd_nm = excluded.cl_cd_nm,
+           sido_cd = excluded.sido_cd,
+           sido_nm = excluded.sido_nm,
+           sggu_cd = excluded.sggu_cd,
+           sggu_nm = excluded.sggu_nm,
+           region_slug = excluded.region_slug,
+           updated_at = CURRENT_TIMESTAMP`
+      ).bind(ykiho, rYadmNm, rClCd, clCdNm, rSidoCd, rSidoNm, rSgguCd, sgguNm, regionSlug)
+    );
+
+    priceStmts.push(
+      env.DB.prepare(
+        `INSERT INTO prices (ykiho, npay_cd, yadm_npay_nm, cur_amt, adt_fr_dd, adt_end_dd)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT(ykiho, npay_cd) DO UPDATE SET
+           yadm_npay_nm = excluded.yadm_npay_nm,
+           cur_amt = excluded.cur_amt,
+           adt_fr_dd = excluded.adt_fr_dd,
+           adt_end_dd = excluded.adt_end_dd,
+           updated_at = CURRENT_TIMESTAMP`
+      ).bind(ykiho, npayCd, rangeNote, curAmt, adtFrDd, adtEndDd)
+    );
+    validCount++;
+  }
+
+  const CHUNK = 40;
+  for (let i = 0; i < itemStmts.length; i += CHUNK) await env.DB.batch(itemStmts.slice(i, i + CHUNK));
+  for (let i = 0; i < hospStmts.length; i += CHUNK) await env.DB.batch(hospStmts.slice(i, i + CHUNK));
+  for (let i = 0; i < priceStmts.length; i += CHUNK) await env.DB.batch(priceStmts.slice(i, i + CHUNK));
+
+  await env.DB.prepare(
+    `INSERT INTO cache_log (cache_key, row_count, fetched_at)
+     VALUES (?, ?, CURRENT_TIMESTAMP)
+     ON CONFLICT(cache_key) DO UPDATE SET row_count = excluded.row_count, fetched_at = CURRENT_TIMESTAMP`
+  ).bind(cacheKey, validCount).run();
+
+  return { source: 'live', fetched: validCount };
+}
+
+function renderStaticPage(pageKey) {
+  const pages = {
+    about: {
+      title: '서비스 소개 및 데이터 출처 · 얼마케어',
+      desc: '얼마케어는 건강보험심사평가원 공식 비급여 진료비 공개 데이터를 기반으로 전국 17개 시·도 753개 항목의 병원별 가격을 광고 없이 중립적으로 비교합니다.',
+      h1: '서비스 소개 및 데이터 출처',
+      updated: '2026년 12월 기준',
+      body: `
+        <section class="space-y-2.5">
+          <h2 class="text-lg font-extrabold text-slate-900">1. 얼마케어는 어떤 서비스인가요?</h2>
+          <p><strong>얼마케어(ulmacare.com)</strong>는 같은 치료·검사인데도 병원마다 수십만 원까지 차이가 나는 비급여 진료비를 누구나 10초 만에 비교할 수 있도록 만든 <strong>무료·비로그인 병원 진료비 판독기</strong>입니다.</p>
+          <p>도수치료, MRI, 임플란트, 대상포진·독감 예방접종, 초음파 등 자주 찾는 6대 항목부터 전국 753개 비급여 항목 전체와 병원별 비급여 가격표까지 의학 용어를 몰라도 쉽게 찾을 수 있습니다.</p>
+        </section>
+        <section class="space-y-2.5">
+          <h2 class="text-lg font-extrabold text-slate-900">2. 광고 없는 100% 중립 공식 데이터</h2>
+          <p>얼마케어는 특정 병원으로부터 광고비·협찬·순위 노출 비용을 일절 받지 않습니다. 모든 가격 정보는 <strong>건강보험심사평가원(심평원) 비급여 진료비 공개 공공데이터(공공저작물 제1유형)</strong>를 그대로 기반으로 하며, 지역 평균 대비 가격 수준을 가성비 신호등(🟢 저렴 / 🟡 평균 / 🔴 평균 초과)으로 투명하게 안내합니다.</p>
+        </section>
+        <section class="space-y-2.5">
+          <h2 class="text-lg font-extrabold text-slate-900">3. 주요 기능</h2>
+          <ul class="list-disc pl-5 space-y-1.5">
+            <li><strong>전국 17개 시·도 및 시·군·구별 최저가 비교</strong>: 우리 동네 의원·치과의원부터 종합병원까지 한눈에 비교</li>
+            <li><strong>횟수·개수별 총치료비 자동 계산기</strong>: 도수치료 10회, 임플란트 2개 등 실제 총 지출액과 절약액 계산</li>
+            <li><strong>병원명 직접 가격표 조회</strong>: 방문 예정인 특정 병원의 비급여 전체 가격표를 즉시 확인</li>
+            <li><strong>로그인 없는 PWA 홈 화면 앱</strong>: 앱스토어 설치나 회원가입 없이 스마트폰 홈 화면에 추가해 바로 실행</li>
+          </ul>
+        </section>
+        <section class="p-4 rounded-xl bg-blue-50 border border-blue-100 text-blue-950">
+          <strong>데이터 출처:</strong> 건강보험심사평가원(HIRA) 비급여진료비정보서비스 OpenAPI · 공공데이터포털(data.go.kr)
+        </section>
+      `,
+    },
+    privacy: {
+      title: '개인정보처리방침 · 얼마케어',
+      desc: '얼마케어(ulmacare.com)의 개인정보처리방침입니다. 회원가입 없이 이용 가능하며 이용자의 개인 식별 정보를 수집하지 않습니다.',
+      h1: '개인정보처리방침',
+      updated: '시행일: 2026년 12월 11일',
+      body: `
+        <section class="space-y-2.5">
+          <h2 class="text-lg font-extrabold text-slate-900">1. 개인정보 수집 및 이용 안내</h2>
+          <p><strong>얼마케어(ulmacare.com)</strong>는 별도의 회원가입, 로그인, 본인인증 절차를 요구하지 않으며, 이름·전화번호·주민등록번호·의료기록 등 이용자를 직접 식별할 수 있는 개인정보를 수집하거나 저장하지 않습니다.</p>
+          <p>다만 이메일(<strong>${CONTACT_EMAIL}</strong>)을 통해 문의·가격 정정 요청·제휴 제안을 보내주시는 경우, 해당 문의 회신 목적에 한하여 발신 이메일 주소와 문의 내용을 확인하며 목적 달성 후 지체 없이 파기합니다.</p>
+        </section>
+        <section class="space-y-2.5">
+          <h2 class="text-lg font-extrabold text-slate-900">2. 자동 수집 항목 및 브라우저 저장소</h2>
+          <p>서비스 안정성 확보와 사용자 편의(예: 홈 화면 앱 설치 배너 닫기 상태 기억)를 위해 브라우저의 <code>localStorage</code> 및 최소한의 접속 로그(방문 시각, 브라우저 종류 등 비식별 기술 정보)가 처리될 수 있습니다.</p>
+        </section>
+        <section class="space-y-2.5">
+          <h2 class="text-lg font-extrabold text-slate-900">3. 제3자 광고(Google AdSense) 및 쿠키 안내</h2>
+          <p>얼마케어는 무료 서비스 운영을 위해 향후 Google AdSense 등 제3자 광고 서비스를 게재할 수 있습니다. Google을 포함한 제3자 광고 사업자는 이용자의 이전 웹사이트 방문 기록을 기반으로 맞춤형 광고를 제공하기 위해 쿠키(Cookie)를 사용할 수 있습니다.</p>
+          <p>이용자는 <a href="https://adssettings.google.com" target="_blank" rel="noopener noreferrer" class="text-blue-600 underline font-semibold">Google 광고 설정</a> 또는 브라우저 쿠키 설정을 통해 언제든지 맞춤형 광고 사용을 거부하거나 쿠키 저장을 차단할 수 있습니다.</p>
+        </section>
+        <section class="space-y-2.5">
+          <h2 class="text-lg font-extrabold text-slate-900">4. 개인정보 보호 문의처</h2>
+          <p>개인정보 처리와 관련한 문의나 요청 사항은 아래 공식 이메일로 연락해 주시면 신속히 답변드리겠습니다.</p>
+          <p class="font-bold text-slate-900">이메일: <a href="mailto:${CONTACT_EMAIL}" class="text-blue-600 underline">${CONTACT_EMAIL}</a></p>
+        </section>
+      `,
+    },
+    terms: {
+      title: '이용약관 및 면책조항 · 얼마케어',
+      desc: '얼마케어(ulmacare.com) 이용약관 및 비급여 진료비 정보 면책조항 안내입니다.',
+      h1: '이용약관 및 면책조항',
+      updated: '시행일: 2026년 12월 11일',
+      body: `
+        <section class="space-y-2.5">
+          <h2 class="text-lg font-extrabold text-slate-900">1. 서비스의 목적</h2>
+          <p>얼마케어(ulmacare.com)는 건강보험심사평가원이 공개한 비급여 진료비 공공데이터를 이용자가 알기 쉽게 조회·비교할 수 있도록 돕는 정보 제공 서비스입니다.</p>
+        </section>
+        <section class="space-y-2.5 p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-950">
+          <h2 class="text-lg font-extrabold text-amber-950">2. 진료비 정보 및 의료 행위 면책조항 (필독)</h2>
+          <ul class="list-disc pl-5 space-y-1.5">
+            <li>본 사이트에 표시되는 모든 금액은 <strong>건강보험심사평가원 비급여 진료비 공개 자료</strong>를 기준으로 합니다.</li>
+            <li><strong>심평원 신고 시점과 실제 병원의 현재 청구액은 다를 수 있으며</strong>, 환자의 상태·진료 부위·사용 장비·추가 재료대·검사 및 마취 여부에 따라 최종 비용이 크게 달라질 수 있습니다.</li>
+            <li>정확한 최종 진료비와 건강보험(급여) 적용 가능 여부는 <strong>반드시 방문 전 해당 의료기관에 직접 확인</strong>하시기 바랍니다.</li>
+            <li>얼마케어가 제공하는 설명과 팁은 일반적인 참고 정보이며, 의학적 진단·처방·진료 권유 또는 특정 병원에 대한 보증을 의미하지 않습니다.</li>
+          </ul>
+        </section>
+        <section class="space-y-2.5">
+          <h2 class="text-lg font-extrabold text-slate-900">3. 정보 정정 및 삭제 요청</h2>
+          <p>의료기관 관계자는 심평원 최신 신고 내역과 사이트 표시 내용이 다를 경우 <strong>${CONTACT_EMAIL}</strong>으로 병원명과 해당 항목을 알려주시면 확인 후 신속히 최신 공공데이터로 재반영하겠습니다.</p>
+        </section>
+        <section class="space-y-2.5">
+          <h2 class="text-lg font-extrabold text-slate-900">4. 저작권 및 서비스 변경</h2>
+          <p>공공데이터의 저작권은 건강보험심사평가원(공공저작물 제1유형)에 있으며, 얼마케어의 UI·계산기·편집 구성에 대한 권리는 얼마케어에 있습니다. 본 서비스는 사전 공지 없이 기능을 개선하거나 변경할 수 있습니다.</p>
+        </section>
+      `,
+    },
+    contact: {
+      title: '문의 및 제휴 안내 · 얼마케어',
+      desc: '얼마케어(ulmacare.com) 서비스 문의, 병원 비급여 가격 정보 정정 요청, 제휴 문의 안내 페이지입니다.',
+      h1: '문의 및 제휴 안내',
+      updated: '공식 운영 채널',
+      body: `
+        <section class="p-5 rounded-2xl bg-blue-50 border border-blue-200 space-y-3">
+          <div class="text-sm font-bold text-blue-700">공식 이메일 문의</div>
+          <div class="text-xl sm:text-2xl font-extrabold text-slate-900 break-all">${CONTACT_EMAIL}</div>
+          <p class="text-sm text-slate-700">평일 기준 보통 1~2영업일 이내에 답변드립니다.</p>
+          <div class="flex flex-wrap gap-2 pt-1">
+            <a href="mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent('[얼마케어 문의] ')}"
+              class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold transition">
+              이메일 보내기
+            </a>
+            <button type="button" onclick="navigator.clipboard&&navigator.clipboard.writeText('${CONTACT_EMAIL}').then(()=>alert('이메일 주소가 복사되었어요: ${CONTACT_EMAIL}'))"
+              class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-sm font-bold transition">
+              이메일 주소 복사
+            </button>
+          </div>
+        </section>
+        <section class="space-y-2.5">
+          <h2 class="text-lg font-extrabold text-slate-900">이런 내용을 편하게 보내주세요</h2>
+          <ul class="list-disc pl-5 space-y-1.5">
+            <li><strong>이용자 의견·오류 제보</strong>: 검색이 잘 안 되는 증상·진료명, 화면 오류, 추가되었으면 하는 기능</li>
+            <li><strong>의료기관 가격 정보 최신화 요청</strong>: 심평원에 최근 변경 신고한 비급여 가격이 아직 반영되지 않은 경우 (병원명·지역·항목명 기재)</li>
+            <li><strong>비즈니스·콘텐츠 제휴</strong>: 건강검진, 실손·치아보험 비교, 의료·건강 정보 콘텐츠 협업 문의</li>
+          </ul>
+        </section>
+      `,
+    },
+  };
+  const p = pages[pageKey];
+  if (!p) return null;
+  return `<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(p.title)}</title>
+  <meta name="description" content="${escapeHtml(p.desc)}" />
+  <meta property="og:title" content="${escapeHtml(p.title)}" />
+  <meta property="og:description" content="${escapeHtml(p.desc)}" />
+  <meta name="theme-color" content="#1D4ED8" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap');
+    body { font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif; background: #F4F6F9; color: #191F28; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <header class="sticky top-0 z-30 bg-gradient-to-r from-blue-800 via-blue-700 to-indigo-800 border-b border-sky-300/30 shadow-md">
+    <div class="max-w-3xl mx-auto px-4 h-[64px] flex items-center justify-between gap-2">
+      <a href="/" class="flex items-center gap-2.5 text-white">
+        <span class="font-extrabold text-xl tracking-tight">얼마케어</span>
+        <span class="text-xs font-bold px-2 py-0.5 rounded-md bg-white/15 text-sky-100 border border-white/25">ulmacare.com</span>
+      </a>
+      <a href="/" class="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-sm font-bold transition">
+        ← 진료비 비교로
+      </a>
+    </div>
+  </header>
+  <main class="max-w-3xl w-full mx-auto px-4 py-7 flex-1">
+    <article class="bg-white rounded-2xl p-5 sm:p-8 shadow-sm border border-slate-200 space-y-6 text-sm sm:text-base text-slate-700 leading-relaxed">
+      <div class="border-b border-slate-200 pb-4">
+        <span class="text-xs font-bold text-blue-700 bg-blue-50 px-2.5 py-1 rounded-full">${escapeHtml(p.updated)}</span>
+        <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-2.5">${escapeHtml(p.h1)}</h1>
+      </div>
+      ${p.body}
+    </article>
+  </main>
+  <footer class="max-w-3xl w-full mx-auto px-4 pb-10">
+    <div class="bg-slate-100 rounded-2xl p-4 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+      <div class="flex flex-wrap gap-3 font-semibold">
+        <a href="/about" class="hover:text-blue-700">서비스 소개</a>
+        <a href="/privacy" class="hover:text-blue-700">개인정보처리방침</a>
+        <a href="/terms" class="hover:text-blue-700">이용약관 및 면책</a>
+        <a href="/contact" class="hover:text-blue-700">문의·제휴</a>
+      </div>
+      <div>© 얼마케어 (ulmacare.com) · ${CONTACT_EMAIL}</div>
+    </div>
+  </footer>
+</body>
+</html>`;
+}
+
+function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem, initialSggu, initialHospitalYkiho }) {
   return `<!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -717,15 +1004,51 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem, in
     <!-- 1. One-Bar Streamlined Search Box (No confusing ①②③④ numbers!) -->
     <section class="bg-white rounded-2xl p-3.5 sm:p-5 shadow-lg shadow-slate-900/5 border border-slate-200/80 space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-1.5">
-          <i data-lucide="search" class="w-4 h-4 text-blue-600"></i>
-          <span>전국 비급여 진료비 10초 조회</span>
-        </h2>
+        <div class="inline-flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200" role="tablist" aria-label="조회 방식 선택">
+          <button id="modeItemBtn" type="button" role="tab" aria-selected="true"
+            class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold bg-white text-blue-700 shadow-sm transition">
+            💊 진료 항목별 비교
+          </button>
+          <button id="modeHospBtn" type="button" role="tab" aria-selected="false"
+            class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition">
+            🏥 병원명 가격표
+          </button>
+        </div>
         <span id="cacheStatusBadge" class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full">
           심평원 공식 자료 · 실시간 조회
         </span>
       </div>
 
+      <!-- Mode B: Direct Hospital Name Price Table Search -->
+      <div id="hospitalModeBox" class="hidden space-y-2.5">
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+          <div class="relative sm:col-span-8">
+            <input id="hospDirectInput" type="text" autocomplete="off"
+              placeholder="병원명 입력 (예: 세브란스, 강동성심, 서울대병원, 우리들)"
+              class="w-full h-11 pl-4 pr-20 rounded-xl bg-slate-50 border border-slate-300 text-sm sm:text-base font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500" />
+            <button id="hospDirectSubmitBtn" type="button"
+              class="absolute right-1.5 top-1/2 -translate-y-1/2 px-3.5 h-8 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold transition">
+              검색
+            </button>
+          </div>
+          <div class="sm:col-span-4">
+            <select id="hospSidoSelect" aria-label="병원 지역 선택"
+              class="w-full h-11 px-3 rounded-xl bg-slate-50 border border-slate-300 text-sm sm:text-base font-bold text-slate-900 focus:outline-none focus:border-blue-500">
+              <option value="ALL">전국 전체</option>
+            </select>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+          <span>예시:</span>
+          <button type="button" data-hosp-ex="세브란스" class="hosp-ex-btn px-2.5 py-1 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-700 font-semibold text-slate-700">세브란스</button>
+          <button type="button" data-hosp-ex="서울아산" class="hosp-ex-btn px-2.5 py-1 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-700 font-semibold text-slate-700">서울아산</button>
+          <button type="button" data-hosp-ex="강동성심" class="hosp-ex-btn px-2.5 py-1 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-700 font-semibold text-slate-700">강동성심</button>
+          <button type="button" data-hosp-ex="삼성서울" class="hosp-ex-btn px-2.5 py-1 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-700 font-semibold text-slate-700">삼성서울</button>
+        </div>
+      </div>
+
+      <!-- Mode A: Item Comparison One-Bar -->
+      <div id="itemModeBox" class="space-y-3">
       <!-- One-Bar: Search Input + Region (Sido / Sggu) -->
       <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
         <div class="relative sm:col-span-7">
@@ -779,8 +1102,40 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem, in
             class="w-full h-11 px-3 rounded-xl bg-white border border-blue-200 text-sm sm:text-base font-bold text-slate-900 focus:outline-none focus:border-blue-500"></select>
         </div>
       </div>
+      </div>
     </section>
 
+    <!-- Hospital Direct Price Table Results Container (Visible in Hospital Mode) -->
+    <section id="hospitalResultsContainer" class="hidden space-y-3">
+      <div id="hospitalSearchResults" class="space-y-2.5"></div>
+      <div id="hospitalDetailCard" class="hidden bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 space-y-3.5">
+        <div class="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-3">
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span id="hospDetailType" class="text-xs font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">병원</span>
+              <span id="hospDetailRegion" class="text-xs font-semibold text-slate-500"></span>
+            </div>
+            <h2 id="hospDetailName" class="text-lg sm:text-xl font-extrabold text-slate-900 mt-1 break-words"></h2>
+            <p id="hospDetailCount" class="text-xs sm:text-sm text-slate-500 mt-0.5"></p>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <a id="hospDetailNaverLink" href="#" target="_blank" rel="noopener noreferrer"
+              class="px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs sm:text-sm font-bold">N 지도후기</a>
+            <button id="hospDetailShareBtn" type="button"
+              class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-blue-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-bold">공유</button>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <input id="hospPriceFilterInput" type="text" placeholder="이 병원의 비급여 항목 검색 (예: MRI, 도수, 1인실, 진단서)"
+            class="h-10 px-3 text-sm rounded-xl bg-slate-50 border border-slate-300 focus:outline-none focus:border-blue-500 flex-1 min-w-[200px]" />
+          <button id="backToHospListBtn" type="button" class="hidden h-10 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs sm:text-sm font-bold text-slate-700">← 검색 목록</button>
+        </div>
+        <div id="hospDetailTable" class="divide-y divide-slate-100"></div>
+      </div>
+    </section>
+
+    <!-- Item Comparison Results Container (Visible in Item Mode) -->
+    <div id="itemResultsContainer" class="space-y-3">
     <!-- 2. Collapsible AI Plain Explanation + Compact Price Distribution -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
       <section class="lg:col-span-5 bg-gradient-to-br from-blue-50 via-indigo-50/60 to-white rounded-2xl p-3 sm:p-4 border border-blue-100 shadow-sm flex flex-col justify-center">
@@ -911,12 +1266,20 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem, in
         </button>
       </div>
     </section>
+    </div>
 
-    <!-- 5. HIRA Official Disclaimer Footer -->
-    <footer class="bg-slate-100 rounded-2xl p-4 sm:p-5 border border-slate-200 space-y-2 text-xs sm:text-sm text-slate-600 leading-relaxed">
+    <!-- 5. HIRA Official Disclaimer & Trust Footer (4 Essential Pages + contact@ulmacare.com) -->
+    <footer class="bg-slate-100 rounded-2xl p-4 sm:p-5 border border-slate-200 space-y-3 text-xs sm:text-sm text-slate-600 leading-relaxed">
       <div class="font-extrabold text-slate-800">데이터 출처 및 면책 안내</div>
-      <p>본 정보는 <strong>건강보험심사평가원 비급여 진료비 공개 자료</strong> 기준이며, 실제 현장 진료비는 환자의 상태 및 추가 재료·검사·시술 여부에 따라 달라질 수 있으므로 <strong>정확한 최종 비용은 방문 전 병원에 직접 확인해 주세요.</strong></p>
-      <div class="text-xs text-slate-500 pt-0.5">© 얼마케어 (ulmacare.com) · 공공저작물 제1유형 출처표시 · 비광고 100% 중립 가격 비교</div>
+      <p>본 정보는 <strong>건강보험심사평가원 비급여 진료비 공개 자료</strong> 기준이며, 심평원 신고 시점과 실제 현장 진료비는 환자의 상태 및 추가 재료·검사·시술 여부에 따라 달라질 수 있으므로 <strong>정확한 최종 비용은 방문 전 병원에 직접 확인해 주세요.</strong></p>
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-2 border-t border-slate-200/80 text-xs sm:text-sm font-bold text-slate-700">
+        <a href="/about" class="hover:text-blue-700 transition">서비스 소개·출처</a>
+        <a href="/privacy" class="hover:text-blue-700 transition">개인정보처리방침</a>
+        <a href="/terms" class="hover:text-blue-700 transition">이용약관·면책</a>
+        <a href="/contact" class="hover:text-blue-700 transition">문의·제휴</a>
+        <a href="mailto:${CONTACT_EMAIL}" class="text-blue-700 hover:underline font-semibold">${CONTACT_EMAIL}</a>
+      </div>
+      <div class="text-xs text-slate-500">© 얼마케어 (ulmacare.com) · 공공저작물 제1유형 출처표시 · 비광고 100% 중립 가격 비교</div>
     </footer>
   </main>
 
@@ -1000,6 +1363,20 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem, in
     </div>
   </div>
 
+  <!-- 1-Time Post-Search PWA Install Nudge Banner (Shown once after first interactive search if not standalone) -->
+  <div id="pwaNudgeBanner" class="hidden fixed bottom-3 left-0 right-0 z-35 px-4">
+    <div class="max-w-4xl mx-auto bg-gradient-to-r from-blue-800 to-indigo-800 text-white rounded-2xl px-4 py-3 shadow-2xl border border-sky-300/30 flex items-center justify-between gap-3">
+      <div class="min-w-0">
+        <div class="text-xs sm:text-sm font-extrabold leading-snug">다음에 병원 갈 때 로그인 없이 1초 만에 다시 보려면?</div>
+        <div class="text-[11px] sm:text-xs text-blue-100 mt-0.5">앱스토어 없이 홈 화면에 바로 추가해 둘 수 있어요.</div>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="pwaNudgeInstallBtn" type="button" class="px-3 py-2 rounded-xl bg-white text-blue-800 hover:bg-blue-50 text-xs sm:text-sm font-extrabold shadow-sm">홈 화면 추가</button>
+        <button id="pwaNudgeDismissBtn" type="button" aria-label="배너 닫기" class="w-8 h-8 rounded-xl bg-white/15 hover:bg-white/25 text-white text-sm font-bold flex items-center justify-center">✕</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Scroll To Top Floating Button -->
   <button id="scrollTopBtn" type="button" aria-label="맨 위로 이동" title="맨 위로"
     class="hidden fixed bottom-5 right-4 sm:right-6 z-40 w-12 h-12 rounded-full bg-slate-900/90 hover:bg-blue-600 text-white shadow-xl border border-white/20 flex items-center justify-center transition-all">
@@ -1015,6 +1392,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem, in
     const INIT_SIDO = ${JSON.stringify(initialSido || '110000')};
     const INIT_ITEM = ${JSON.stringify(initialItem || '')};
     const INIT_SGGU = ${JSON.stringify(initialSggu || 'ALL')};
+    const INIT_HOSPITAL_YKIHO = ${JSON.stringify(initialHospitalYkiho || '')};
     const SIDO_LIST = ${JSON.stringify(SIDO_LIST)};
     const DEPT_LIST = ${JSON.stringify(DEPT_LIST)};
     const POPULAR_TABS = ${JSON.stringify(POPULAR_TABS.map((t) => ({ slug: t.slug, dept: t.dept, label: t.label, defaultCode: t.defaultCode, quickOptions: t.quickOptions })))};
@@ -1049,8 +1427,13 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem, in
       searchQuery: '',
       compareIds: [],
       visibleCount: PAGE_SIZE,
-      userInteracted: Boolean(INIT_ITEM),
+      userInteracted: Boolean(INIT_ITEM || INIT_HOSPITAL_YKIHO),
       deptPickerOpen: false,
+      mode: INIT_HOSPITAL_YKIHO ? 'hospital' : 'item',
+      hospSearchList: [],
+      hospDetail: null,
+      hospFilterQuery: '',
+      pwaNudgeShown: false,
       data: null,
     };
 
@@ -1471,7 +1854,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem, in
               '</div>' +
             '</div>' +
             '<div class="min-w-0">' +
-              '<h3 class="text-[15px] sm:text-base font-extrabold text-slate-900 leading-snug break-words">' + dispName + '</h3>' +
+              '<button type="button" data-open-hosp="' + h.ykiho + '" data-hosp-nm="' + h.yadm_nm.replace(/"/g, '&quot;') + '" data-hosp-sido="' + (h.sido_cd || state.sido) + '" class="text-left group"><h3 class="text-[15px] sm:text-base font-extrabold text-slate-900 group-hover:text-blue-700 leading-snug break-words inline">' + dispName + '</h3><span class="ml-1.5 text-[11px] font-bold text-blue-600 align-middle">가격표 ›</span></button>' +
               '<div class="text-xs text-slate-500 mt-0.5 truncate">' + h.sido_nm + ' ' + h.sggu_nm + (h.yadm_npay_nm ? ' · ' + h.yadm_npay_nm : '') + '</div>' +
             '</div>' +
             '<div class="grid grid-cols-3 gap-1.5 pt-1 border-t border-slate-100">' +
@@ -1508,6 +1891,12 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem, in
             renderPrices();
           });
         });
+        listEl.querySelectorAll('button[data-open-hosp]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            openHospitalDetail(btn.getAttribute('data-open-hosp'), btn.getAttribute('data-hosp-nm'), btn.getAttribute('data-hosp-sido'));
+          });
+        });
+        maybeShowPwaNudge();
       }
 
       const bar = document.getElementById('compareBar');
@@ -1783,8 +2172,263 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, initialSido, initialItem, in
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
 
+
+    // 1-Time Post-Search PWA Install Nudge Banner
+    function isStandaloneApp() {
+      return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    }
+    function syncPwaNudgePosition() {
+      const nudge = document.getElementById('pwaNudgeBanner');
+      if (!nudge || nudge.classList.contains('hidden')) return;
+      const compareOpen = !document.getElementById('compareBar').classList.contains('hidden');
+      if (compareOpen) nudge.classList.add('hidden');
+    }
+    function maybeShowPwaNudge() {
+      if (state.pwaNudgeShown || !state.userInteracted || isStandaloneApp()) return;
+      try { if (localStorage.getItem('ulmacare_pwa_banner_dismissed') === '1') return; } catch (e) {}
+      if (!document.getElementById('compareBar').classList.contains('hidden')) return;
+      state.pwaNudgeShown = true;
+      const nudge = document.getElementById('pwaNudgeBanner');
+      if (nudge) nudge.classList.remove('hidden');
+    }
+    document.getElementById('pwaNudgeDismissBtn').addEventListener('click', () => {
+      document.getElementById('pwaNudgeBanner').classList.add('hidden');
+      try { localStorage.setItem('ulmacare_pwa_banner_dismissed', '1'); } catch (e) {}
+    });
+    document.getElementById('pwaNudgeInstallBtn').addEventListener('click', async () => {
+      document.getElementById('pwaNudgeBanner').classList.add('hidden');
+      try { localStorage.setItem('ulmacare_pwa_banner_dismissed', '1'); } catch (e) {}
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        await deferredPrompt.userChoice;
+        deferredPrompt = null;
+      } else {
+        modal.classList.remove('hidden');
+      }
+    });
+
+    // Mode Toggle: Item Comparison vs Direct Hospital Name Price Table
+    function setSearchMode(mode) {
+      state.mode = mode;
+      const isHosp = mode === 'hospital';
+      const modeItemBtn = document.getElementById('modeItemBtn');
+      const modeHospBtn = document.getElementById('modeHospBtn');
+      modeItemBtn.setAttribute('aria-selected', String(!isHosp));
+      modeHospBtn.setAttribute('aria-selected', String(isHosp));
+      modeItemBtn.className = !isHosp
+        ? 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold bg-white text-blue-700 shadow-sm transition'
+        : 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition';
+      modeHospBtn.className = isHosp
+        ? 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold bg-white text-blue-700 shadow-sm transition'
+        : 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition';
+
+      document.getElementById('itemModeBox').classList.toggle('hidden', isHosp);
+      document.getElementById('itemResultsContainer').classList.toggle('hidden', isHosp);
+      document.getElementById('hospitalModeBox').classList.toggle('hidden', !isHosp);
+      document.getElementById('hospitalResultsContainer').classList.toggle('hidden', !isHosp);
+      if (isHosp) {
+        document.getElementById('compareBar').classList.add('hidden');
+      }
+      syncScrollTopBtn();
+    }
+
+    const hospSidoSel = document.getElementById('hospSidoSelect');
+    hospSidoSel.innerHTML = '<option value="ALL">전국 전체</option>' +
+      SIDO_LIST.map((s) => '<option value="' + s.cd + '">' + s.nm + '</option>').join('');
+
+    document.getElementById('modeItemBtn').addEventListener('click', () => {
+      setSearchMode('item');
+      if (state.data) syncUrlWithState(state.data);
+    });
+    document.getElementById('modeHospBtn').addEventListener('click', () => {
+      setSearchMode('hospital');
+      document.getElementById('hospDirectInput').focus();
+    });
+
+    async function runHospitalSearch() {
+      const q = document.getElementById('hospDirectInput').value.trim();
+      if (q.length < 2) {
+        showToast('병원 이름을 2글자 이상 입력해 주세요.');
+        return;
+      }
+      state.userInteracted = true;
+      setSearchMode('hospital');
+      const sido = document.getElementById('hospSidoSelect').value;
+      const resEl = document.getElementById('hospitalSearchResults');
+      document.getElementById('hospitalDetailCard').classList.add('hidden');
+      resEl.classList.remove('hidden');
+      resEl.innerHTML =
+        '<div class="bg-white rounded-2xl p-8 text-center border border-slate-200 space-y-2">' +
+          '<div class="inline-block w-7 h-7 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>' +
+          '<div class="text-base font-extrabold text-slate-800">심평원 공식 자료에서 "' + q.replace(/</g, '&lt;') + '" 병원을 찾고 있어요...</div>' +
+        '</div>';
+
+      try {
+        const res = await fetch('/api/hospital-search?q=' + encodeURIComponent(q) + '&sido=' + encodeURIComponent(sido));
+        const data = await res.json();
+        state.hospSearchList = data.hospitals || [];
+        if (!state.hospSearchList.length) {
+          resEl.innerHTML =
+            '<div class="bg-white rounded-2xl p-8 text-center border border-slate-200 space-y-2">' +
+              '<div class="text-base font-bold text-slate-800">일치하는 병원을 찾지 못했어요.</div>' +
+              '<div class="text-sm text-slate-500">병원 이름의 핵심 단어(예: 세브란스, 강동성심, 서울대)만 짧게 입력해 보세요.</div>' +
+            '</div>';
+          return;
+        }
+        resEl.innerHTML =
+          '<div class="text-xs sm:text-sm font-bold text-slate-600 px-1">검색된 병원 ' + state.hospSearchList.length + '곳 · 병원을 누르면 비급여 전체 가격표가 열립니다</div>' +
+          '<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">' +
+          state.hospSearchList.map((h) => {
+            const dNm = cleanHospitalName(h.yadm_nm);
+            return '<button type="button" data-pick-hosp="' + h.ykiho + '" data-pick-nm="' + h.yadm_nm.replace(/"/g, '&quot;') + '" data-pick-sido="' + (h.sido_cd || '110000') + '" ' +
+              'class="text-left bg-white hover:border-blue-400 hover:bg-blue-50/30 rounded-2xl p-3.5 shadow-sm border border-slate-200 flex items-center justify-between gap-2 transition">' +
+              '<div class="min-w-0">' +
+                '<div class="flex items-center gap-1.5">' +
+                  '<span class="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">' + (h.cl_cd_nm || '병원') + '</span>' +
+                  '<span class="text-xs text-slate-500 truncate">' + (h.sido_nm || '') + ' ' + (h.sggu_nm || '') + '</span>' +
+                '</div>' +
+                '<div class="text-base font-extrabold text-slate-900 mt-1 break-words">' + dNm + '</div>' +
+                '<div class="text-xs text-blue-700 font-semibold mt-0.5">등록 비급여 ' + (h.price_count || 0) + '개 항목 보기 ›</div>' +
+              '</div>' +
+            '</button>';
+          }).join('') + '</div>';
+
+        resEl.querySelectorAll('button[data-pick-hosp]').forEach((b) => {
+          b.addEventListener('click', () => {
+            openHospitalDetail(b.getAttribute('data-pick-hosp'), b.getAttribute('data-pick-nm'), b.getAttribute('data-pick-sido'));
+          });
+        });
+        maybeShowPwaNudge();
+      } catch (e) {
+        resEl.innerHTML = '<div class="bg-white rounded-2xl p-6 text-center border border-rose-200 text-sm text-slate-700">병원 검색 중 오류가 발생했어요. 다시 시도해 주세요.</div>';
+      }
+    }
+
+    async function openHospitalDetail(ykiho, yadmNm = '', sidoCd = '') {
+      state.userInteracted = true;
+      setSearchMode('hospital');
+      const resEl = document.getElementById('hospitalSearchResults');
+      const card = document.getElementById('hospitalDetailCard');
+      const tableEl = document.getElementById('hospDetailTable');
+      resEl.classList.add('hidden');
+      card.classList.remove('hidden');
+      document.getElementById('backToHospListBtn').classList.toggle('hidden', state.hospSearchList.length === 0);
+      document.getElementById('hospDetailName').textContent = yadmNm ? cleanHospitalName(yadmNm) : '병원 가격표 불러오는 중...';
+      document.getElementById('hospDetailCount').textContent = '심평원 공식 비급여 항목을 불러오고 있어요...';
+      tableEl.innerHTML = '<div class="py-8 text-center text-sm text-slate-500"><div class="inline-block w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin mb-2"></div><div>비급여 가격표 불러오는 중...</div></div>';
+
+      if (window.history && window.history.replaceState && ykiho) {
+        window.history.replaceState(null, '', '/hospital/' + encodeURIComponent(ykiho));
+      }
+
+      try {
+        let u = '/api/hospital-prices?ykiho=' + encodeURIComponent(ykiho);
+        if (yadmNm) u += '&yadmNm=' + encodeURIComponent(yadmNm);
+        if (sidoCd) u += '&sido=' + encodeURIComponent(sidoCd);
+        const res = await fetch(u);
+        const data = await res.json();
+        state.hospDetail = data;
+        state.hospFilterQuery = '';
+        document.getElementById('hospPriceFilterInput').value = '';
+        renderHospitalDetailTable();
+        maybeShowPwaNudge();
+      } catch (e) {
+        tableEl.innerHTML = '<div class="py-6 text-center text-sm text-rose-600">가격표를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.</div>';
+      }
+    }
+
+    function renderHospitalDetailTable() {
+      const d = state.hospDetail;
+      if (!d || !d.hospital) {
+        document.getElementById('hospDetailName').textContent = '병원 정보를 찾을 수 없어요';
+        document.getElementById('hospDetailTable').innerHTML = '<div class="py-6 text-center text-sm text-slate-500">다른 병원명으로 다시 검색해 보세요.</div>';
+        return;
+      }
+      const h = d.hospital;
+      const dNm = cleanHospitalName(h.yadm_nm);
+      document.getElementById('hospDetailType').textContent = h.cl_cd_nm || '병원';
+      document.getElementById('hospDetailRegion').textContent = (h.sido_nm || '') + ' ' + (h.sggu_nm || '');
+      document.getElementById('hospDetailName').textContent = dNm;
+      document.getElementById('hospDetailNaverLink').href = 'https://map.naver.com/p/search/' + encodeURIComponent((h.sggu_nm || '') + ' ' + dNm);
+      document.title = dNm + ' 비급여 가격표 · 얼마케어';
+
+      const q = state.hospFilterQuery.trim().toLowerCase();
+      const rows = (d.prices || []).filter((p) => {
+        if (!q) return true;
+        return (p.npay_kor_nm || '').toLowerCase().includes(q) || formatReadableItemName(p.npay_kor_nm || '').toLowerCase().includes(q);
+      });
+      document.getElementById('hospDetailCount').textContent = '심평원 공식 등록 비급여 ' + (d.prices || []).length + '개 항목' + (q ? (' (검색 결과 ' + rows.length + '개)') : '');
+
+      const tableEl = document.getElementById('hospDetailTable');
+      if (!rows.length) {
+        tableEl.innerHTML = '<div class="py-6 text-center text-sm text-slate-500">일치하는 비급여 항목이 없어요.</div>';
+        return;
+      }
+      tableEl.innerHTML = rows.map((p) => {
+        return '<div class="py-3 flex items-center justify-between gap-3">' +
+          '<div class="min-w-0">' +
+            '<div class="text-sm sm:text-base font-bold text-slate-900 break-words">' + formatReadableItemName(p.npay_kor_nm) + '</div>' +
+            (p.yadm_npay_nm ? '<div class="text-xs text-slate-500 mt-0.5">' + p.yadm_npay_nm + '</div>' : '') +
+          '</div>' +
+          '<div class="text-right shrink-0">' +
+            '<div class="text-sm sm:text-base font-extrabold text-blue-700 tabular-nums whitespace-nowrap">' + fmtWon(p.cur_amt) + '</div>' +
+            '<button type="button" data-jump-item="' + p.npay_cd + '" data-jump-sido="' + (h.sido_cd || '110000') + '" class="text-[11px] font-bold text-slate-500 hover:text-blue-700 underline mt-0.5">주변 시세 비교</button>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+
+      tableEl.querySelectorAll('button[data-jump-item]').forEach((b) => {
+        b.addEventListener('click', () => {
+          state.userInteracted = true;
+          state.sido = b.getAttribute('data-jump-sido') || '110000';
+          state.sggu = 'ALL';
+          state.sgguName = '';
+          state.item = b.getAttribute('data-jump-item');
+          document.getElementById('sidoSelect').value = state.sido;
+          setSearchMode('item');
+          renderPopularChips();
+          renderQuickOptions();
+          renderItemSelect(false);
+          loadPrices();
+        });
+      });
+    }
+
+    document.getElementById('hospDirectSubmitBtn').addEventListener('click', runHospitalSearch);
+    document.getElementById('hospDirectInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); runHospitalSearch(); }
+    });
+    document.querySelectorAll('.hosp-ex-btn').forEach((b) => {
+      b.addEventListener('click', () => {
+        document.getElementById('hospDirectInput').value = b.getAttribute('data-hosp-ex');
+        runHospitalSearch();
+      });
+    });
+    document.getElementById('hospPriceFilterInput').addEventListener('input', (e) => {
+      state.hospFilterQuery = e.target.value;
+      renderHospitalDetailTable();
+    });
+    document.getElementById('backToHospListBtn').addEventListener('click', () => {
+      document.getElementById('hospitalDetailCard').classList.add('hidden');
+      document.getElementById('hospitalSearchResults').classList.remove('hidden');
+    });
+    document.getElementById('hospDetailShareBtn').addEventListener('click', async () => {
+      const h = state.hospDetail?.hospital;
+      if (!h) return;
+      const shareUrl = window.location.origin + '/hospital/' + encodeURIComponent(h.ykiho);
+      const title = cleanHospitalName(h.yadm_nm) + ' 비급여 가격표 · 얼마케어';
+      if (navigator.share) {
+        try { await navigator.share({ title, url: shareUrl }); return; } catch (e) { if (e?.name === 'AbortError') return; }
+      }
+      try { await navigator.clipboard.writeText(shareUrl); showToast('병원 가격표 링크가 복사되었어요!'); } catch (e) {}
+    });
+
     if (window.lucide) window.lucide.createIcons();
-    loadMeta();
+    if (INIT_HOSPITAL_YKIHO) {
+      loadMeta().then(() => openHospitalDetail(INIT_HOSPITAL_YKIHO));
+    } else {
+      loadMeta();
+    }
   </script>
 </body>
 </html>`;
@@ -1800,14 +2444,83 @@ export default {
     if (path === '/sw.js') return new Response(SW_JS, { headers: { 'content-type': 'application/javascript; charset=utf-8' } });
     if (path === '/robots.txt') return new Response('User-agent: *\nAllow: /\nSitemap: https://ulmacare.com/sitemap.xml\n', { headers: { 'content-type': 'text/plain; charset=utf-8' } });
 
+    if (path === '/about' || path === '/privacy' || path === '/terms' || path === '/contact') {
+      const html = renderStaticPage(path.slice(1));
+      return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
+    }
+
     if (path === '/sitemap.xml') {
       const { results } = await env.DB.prepare('SELECT npay_cd FROM items ORDER BY is_popular DESC, npay_cd ASC LIMIT 1000').all();
+      const staticUrls = ['/about', '/privacy', '/terms', '/contact'].map((p) => `<url><loc>https://ulmacare.com${p}</loc></url>`);
       const urls = (results || [])
         .filter((r) => !isParentHeaderCode(r.npay_cd))
         .map((r) => `<url><loc>https://ulmacare.com/110000/${encodeURIComponent(r.npay_cd)}</loc></url>`);
-      return new Response(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://ulmacare.com/</loc></url>${urls.join('')}</urlset>`, {
+      return new Response(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://ulmacare.com/</loc></url>${staticUrls.join('')}${urls.join('')}</urlset>`, {
         headers: { 'content-type': 'application/xml; charset=utf-8' },
       });
+    }
+
+    if (path === '/api/hospital-search') {
+      const q = (url.searchParams.get('q') || '').trim();
+      const sido = (url.searchParams.get('sido') || 'ALL').trim();
+      if (q.length < 2) return jsonRes({ hospitals: [] }, 200, 30);
+
+      const queryDb = async () => {
+        if (sido && sido !== 'ALL') {
+          return (await env.DB.prepare(
+            `SELECT h.ykiho, h.yadm_nm, h.cl_cd_nm, h.sido_cd, h.sido_nm, h.sggu_nm, COUNT(p.npay_cd) AS price_count
+             FROM hospitals h LEFT JOIN prices p ON h.ykiho = p.ykiho
+             WHERE h.yadm_nm LIKE ? AND h.sido_cd = ?
+             GROUP BY h.ykiho ORDER BY price_count DESC, h.yadm_nm ASC LIMIT 40`
+          ).bind(`%${q}%`, sido).all()).results || [];
+        }
+        return (await env.DB.prepare(
+          `SELECT h.ykiho, h.yadm_nm, h.cl_cd_nm, h.sido_cd, h.sido_nm, h.sggu_nm, COUNT(p.npay_cd) AS price_count
+           FROM hospitals h LEFT JOIN prices p ON h.ykiho = p.ykiho
+           WHERE h.yadm_nm LIKE ?
+           GROUP BY h.ykiho ORDER BY price_count DESC, h.yadm_nm ASC LIMIT 40`
+        ).bind(`%${q}%`).all()).results || [];
+      };
+
+      let rows = await queryDb();
+      if (rows.length < 5) {
+        await fetchHospitalPricesByName(env, q, sido === 'ALL' ? '' : sido, '');
+        rows = await queryDb();
+      }
+      return jsonRes({ hospitals: rows }, 200, 120);
+    }
+
+    if (path === '/api/hospital-prices') {
+      const ykiho = (url.searchParams.get('ykiho') || '').trim();
+      const yadmNmParam = (url.searchParams.get('yadmNm') || '').trim();
+      const sidoParam = (url.searchParams.get('sido') || '').trim();
+      if (!ykiho) return jsonRes({ hospital: null, prices: [] }, 400, 0);
+
+      let hosp = await env.DB.prepare(
+        'SELECT ykiho, yadm_nm, cl_cd_nm, sido_cd, sido_nm, sggu_cd, sggu_nm FROM hospitals WHERE ykiho = ?'
+      ).bind(ykiho).first();
+
+      const lookupName = hosp?.yadm_nm || yadmNmParam;
+      const lookupSido = hosp?.sido_cd || sidoParam;
+      const cntRow = await env.DB.prepare('SELECT COUNT(*) AS cnt FROM prices WHERE ykiho = ?').bind(ykiho).first();
+
+      if (lookupName && (cntRow?.cnt || 0) < 15) {
+        await fetchHospitalPricesByName(env, lookupName, lookupSido, ykiho);
+        if (!hosp) {
+          hosp = await env.DB.prepare(
+            'SELECT ykiho, yadm_nm, cl_cd_nm, sido_cd, sido_nm, sggu_cd, sggu_nm FROM hospitals WHERE ykiho = ?'
+          ).bind(ykiho).first();
+        }
+      }
+
+      const pricesRes = await env.DB.prepare(
+        `SELECT p.npay_cd, i.npay_kor_nm, p.cur_amt, p.yadm_npay_nm
+         FROM prices p JOIN items i ON p.npay_cd = i.npay_cd
+         WHERE p.ykiho = ? AND p.cur_amt > 0
+         ORDER BY i.is_popular DESC, i.npay_kor_nm ASC LIMIT 300`
+      ).bind(ykiho).all();
+
+      return jsonRes({ hospital: hosp || null, prices: pricesRes.results || [] }, 200, 120);
     }
 
     if (path === '/api/meta') {
@@ -1854,7 +2567,7 @@ export default {
         }
       }
 
-      const sidoQuerySql = `SELECT h.ykiho, h.yadm_nm, h.cl_cd_nm, h.sido_nm, h.sggu_cd, h.sggu_nm, p.cur_amt, p.yadm_npay_nm
+      const sidoQuerySql = `SELECT h.ykiho, h.yadm_nm, h.cl_cd_nm, h.sido_cd, h.sido_nm, h.sggu_cd, h.sggu_nm, p.cur_amt, p.yadm_npay_nm
          FROM prices p JOIN hospitals h ON p.ykiho = h.ykiho
          WHERE p.npay_cd = ? AND h.sido_cd = ?
          ORDER BY p.cur_amt ASC LIMIT 500`;
@@ -1862,7 +2575,7 @@ export default {
       let hospRes;
       if (cleanSggu) {
         hospRes = await env.DB.prepare(
-          `SELECT h.ykiho, h.yadm_nm, h.cl_cd_nm, h.sido_nm, h.sggu_cd, h.sggu_nm, p.cur_amt, p.yadm_npay_nm
+          `SELECT h.ykiho, h.yadm_nm, h.cl_cd_nm, h.sido_cd, h.sido_nm, h.sggu_cd, h.sggu_nm, p.cur_amt, p.yadm_npay_nm
            FROM prices p JOIN hospitals h ON p.ykiho = h.ykiho
            WHERE p.npay_cd = ? AND h.sido_cd = ? AND h.sggu_cd = ?
            ORDER BY p.cur_amt ASC LIMIT 300`
@@ -1915,19 +2628,26 @@ export default {
     }
 
     const parts = path.split('/').filter(Boolean);
+    const initialHospitalYkiho = (parts.length >= 2 && parts[0] === 'hospital') ? decodeURIComponent(parts[1]) : '';
     const qsSido = url.searchParams.get('sido') || '';
     const qsItem = url.searchParams.get('item') || '';
     const qsSggu = url.searchParams.get('sggu') || 'ALL';
-    const initialSido = (parts.length >= 2 && SIDO_LIST.some((s) => s.cd === parts[0]))
+    const initialSido = (!initialHospitalYkiho && parts.length >= 2 && SIDO_LIST.some((s) => s.cd === parts[0]))
       ? parts[0]
       : (SIDO_LIST.some((s) => s.cd === qsSido) ? qsSido : '110000');
-    const initialItem = parts.length >= 2 ? decodeURIComponent(parts[1]) : qsItem;
+    const initialItem = (!initialHospitalYkiho && parts.length >= 2) ? decodeURIComponent(parts[1]) : qsItem;
     const initialSggu = qsSggu || 'ALL';
 
     const sidoNameSeo = SIDO_LIST.find((s) => s.cd === initialSido)?.nm || '서울';
     let seoTitle = '얼마케어 (ulmacare.com) · 전국 753개 비급여 진료비 동네 최저가 & 총치료비 판독기';
     let seoDesc = '심평원 공식 데이터 기반 전국 17개 시·도 753개 비급여 진료비 동네 최저가, 가성비 신호등, 횟수별 총치료비 자동 계산기.';
-    if (initialItem) {
+    if (initialHospitalYkiho) {
+      const hSeo = await env.DB.prepare('SELECT yadm_nm, sido_nm, sggu_nm FROM hospitals WHERE ykiho = ?').bind(initialHospitalYkiho).first();
+      if (hSeo?.yadm_nm) {
+        seoTitle = `${hSeo.yadm_nm} 비급여 진료비 가격표 · 얼마케어`;
+        seoDesc = `${hSeo.sido_nm || ''} ${hSeo.sggu_nm || ''} ${hSeo.yadm_nm}의 심평원 공식 비급여 진료비 전체 가격표를 로그인 없이 바로 확인하세요.`;
+      }
+    } else if (initialItem) {
       const seoItemRow = await env.DB.prepare('SELECT npay_kor_nm FROM items WHERE npay_cd = ?').bind(initialItem).first();
       if (seoItemRow?.npay_kor_nm) {
         seoTitle = `${sidoNameSeo} ${seoItemRow.npay_kor_nm} 비급여 가격 비교 · 얼마케어`;
@@ -1936,7 +2656,7 @@ export default {
     }
 
     return new Response(
-      renderAppHtml({ seoTitle, seoDesc, seoUrl: url.href, initialSido, initialItem, initialSggu }),
+      renderAppHtml({ seoTitle, seoDesc, seoUrl: url.href, initialSido, initialItem, initialSggu, initialHospitalYkiho }),
       { headers: { 'content-type': 'text/html; charset=utf-8' } }
     );
   },
