@@ -1739,9 +1739,13 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
         <!-- Step 4: Final Confirm & Search CTA Button -->
         <div class="pt-1">
           <button id="runFinalSearchBtn" type="button"
-            class="w-full h-12 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white shadow-md text-sm sm:text-base font-extrabold flex items-center justify-center gap-2 transition-all">
-            <i data-lucide="search" class="w-4 h-4 sm:w-5 sm:h-5 shrink-0"></i>
-            <span id="runFinalSearchLabel" class="truncate">선택한 조건으로 병원 검색하기</span>
+            class="w-full min-h-[48px] px-3.5 sm:px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white shadow-md flex items-center justify-center gap-2 transition-all">
+            <span class="inline-flex items-center gap-1.5 text-[15px] sm:text-base font-extrabold shrink-0 whitespace-nowrap">
+              <i data-lucide="search" class="w-4 h-4 sm:w-5 sm:h-5 shrink-0"></i>
+              <span>조회하기</span>
+            </span>
+            <span class="text-blue-200/70 shrink-0">|</span>
+            <span id="runFinalSearchLabel" class="text-xs sm:text-sm font-semibold text-sky-100 truncate min-w-0">서울 전체 · 병원 비교</span>
           </button>
           <p id="searchDirtyHint" class="hidden text-center text-xs font-bold text-blue-700 mt-1.5">
             ↑ 위 조건이 변경되었습니다. 버튼을 눌러 병원을 조회해 주세요.
@@ -3031,7 +3035,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       const sidoNm = (sidoSel && sidoSel.options[sidoSel.selectedIndex]) ? sidoSel.options[sidoSel.selectedIndex].textContent : '서울';
       const regionTxt = (state.sggu && state.sggu !== 'ALL' && state.sgguName) ? (sidoNm + ' ' + state.sgguName) : (sidoNm + ' 전체');
       const itemTxt = getFriendlyItemTitle();
-      lbl.textContent = regionTxt + ' · ' + itemTxt + ' 병원 조회하기';
+      lbl.textContent = regionTxt + ' · ' + itemTxt;
       if (state.searchDirty) {
         btn.classList.add('ring-4', 'ring-blue-500/30', 'shadow-lg');
         if (hint) hint.classList.remove('hidden');
@@ -3538,7 +3542,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
 </html>`;
 }
 
-const CACHE_VERSION = 'v5.3';
+const CACHE_VERSION = 'v5.4';
 
 function getEdgeCacheTtl(path) {
   if (path === '/sitemap.xml') return 21600;
