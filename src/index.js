@@ -1641,53 +1641,75 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
         </div>
       </div>
 
-      <!-- Mode A: Item Comparison One-Bar -->
+      <!-- Mode A: Top-Down 4-Step Search Funnel (Region -> Category/Sub -> Optional Keyword -> Final Search Button) -->
       <div id="itemModeBox" class="space-y-3">
-      <!-- One-Bar: Search Input + Region (Sido / Sggu) -->
-      <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
-        <div class="relative sm:col-span-7">
-          <button id="itemSearchBtn" type="button" aria-label="항목 검색 실행"
-            class="absolute left-1.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-blue-600 hover:bg-blue-50 transition">
-            <i data-lucide="search" class="w-4 h-4"></i>
-          </button>
-          <input id="itemSearchInput" type="text" autocomplete="off"
-            placeholder="증상·진료명 검색 (예: 허리, 임플란트, 1인실)"
-            class="w-full h-11 pl-10 pr-24 rounded-xl bg-slate-50 border border-slate-300 text-sm sm:text-base font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500" />
-          <button id="itemSearchClearBtn" type="button" aria-label="검색어 지우기"
-            class="hidden absolute right-14 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold flex items-center justify-center transition">
-            ✕
-          </button>
-          <button id="itemSearchSubmitBtn" type="button"
-            class="absolute right-1.5 top-1/2 -translate-y-1/2 px-3 h-8 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold transition">
-            검색
-          </button>
-          <div id="itemSearchDropdown"
-            class="hidden absolute left-0 right-0 top-12 z-30 bg-white rounded-xl border border-slate-300 shadow-2xl overflow-hidden max-h-72 overflow-y-auto">
+        <!-- Step 1: Region First (Highest Priority) -->
+        <div class="space-y-1.5">
+          <div class="text-xs font-extrabold text-slate-500 flex items-center gap-1.5">
+            <span class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-slate-900 text-white text-[10px]">1</span>
+            <span>지역 선택 (시·도 · 시·군·구)</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <select id="sidoSelect" aria-label="시·도 선택"
+              class="h-11 px-3 rounded-xl bg-slate-50 border border-slate-300 text-sm sm:text-base font-bold text-slate-900 focus:outline-none focus:border-blue-500"></select>
+            <select id="sgguSelect" aria-label="시·군·구 선택"
+              class="h-11 px-3 rounded-xl bg-slate-50 border border-slate-300 text-sm sm:text-base font-bold text-slate-800 focus:outline-none focus:border-blue-500">
+              <option value="ALL">시·군·구 전체</option>
+            </select>
           </div>
         </div>
-        <div class="grid grid-cols-2 gap-2 sm:col-span-5">
-          <select id="sidoSelect" aria-label="시·도 선택"
-            class="h-11 px-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm sm:text-base font-bold text-slate-900 focus:outline-none focus:border-blue-500"></select>
-          <select id="sgguSelect" aria-label="시·군·구 선택"
-            class="h-11 px-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm sm:text-base font-bold text-slate-800 focus:outline-none focus:border-blue-500">
-            <option value="ALL">시·군·구 전체</option>
-          </select>
+
+        <!-- Step 2: Category & Sub-Option Selection -->
+        <div class="space-y-2">
+          <div class="text-xs font-extrabold text-slate-500 flex items-center gap-1.5">
+            <span class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-slate-900 text-white text-[10px]">2</span>
+            <span>진료 항목 선택</span>
+          </div>
+          <div id="popularChips" class="flex flex-wrap gap-1.5 sm:gap-2"></div>
+          <div id="quickOptionsWrap" class="hidden rounded-xl bg-slate-50 border border-slate-200/90 px-3 py-2 space-y-1.5">
+            <div class="flex items-center gap-1.5 text-xs font-extrabold text-blue-700">
+              <span class="inline-flex items-center justify-center w-4 h-4 rounded bg-blue-100 text-blue-700 text-[11px]">↳</span>
+              <span id="quickOptionsTitle">세부 종류 선택</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5" id="quickOptionsList"></div>
+          </div>
         </div>
-      </div>
 
-      <!-- Popular 6 Quick Chips + '진료과 전체보기' Toggle Button -->
-      <div id="popularChips" class="flex flex-wrap gap-1.5 sm:gap-2"></div>
-
-      <!-- Easy Sub-Option Chips (Visually indented sub-panel so it's unmistakably a child of the selected category) -->
-      <div id="quickOptionsWrap" class="hidden rounded-xl bg-slate-50 border border-slate-200/90 px-3 py-2 space-y-1.5">
-        <div class="flex items-center gap-1.5 text-xs font-extrabold text-blue-700">
-          <span class="inline-flex items-center justify-center w-4 h-4 rounded bg-blue-100 text-blue-700 text-[11px]">↳</span>
-          <span id="quickOptionsTitle">세부 종류 선택</span>
+        <!-- Step 3: Optional Direct Keyword Search (Bottom) -->
+        <div class="space-y-1.5">
+          <div class="text-xs font-extrabold text-slate-500 flex items-center gap-1.5">
+            <span class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-slate-400 text-white text-[10px]">3</span>
+            <span>위 목록에 없으면 증상·진료명 직접 입력 (선택)</span>
+          </div>
+          <div class="relative">
+            <button id="itemSearchBtn" type="button" aria-label="항목 찾기"
+              class="absolute left-1.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-blue-600 transition">
+              <i data-lucide="search" class="w-4 h-4"></i>
+            </button>
+            <input id="itemSearchInput" type="text" autocomplete="off"
+              placeholder="증상·진료명 직접 검색 (예: 허리, 1인실, 백내장, 수면내시경)"
+              class="w-full h-11 pl-10 pr-10 rounded-xl bg-slate-50 border border-slate-300 text-sm sm:text-base font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500" />
+            <button id="itemSearchClearBtn" type="button" aria-label="검색어 지우기"
+              class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold flex items-center justify-center transition">
+              ✕
+            </button>
+            <div id="itemSearchDropdown"
+              class="hidden absolute left-0 right-0 top-12 z-30 bg-white rounded-xl border border-slate-300 shadow-2xl overflow-hidden max-h-72 overflow-y-auto">
+            </div>
+          </div>
         </div>
-        <div class="flex flex-wrap items-center gap-1.5" id="quickOptionsList"></div>
-      </div>
 
-
+        <!-- Step 4: Final Confirm & Search CTA Button -->
+        <div class="pt-1">
+          <button id="runFinalSearchBtn" type="button"
+            class="w-full h-12 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white shadow-md text-sm sm:text-base font-extrabold flex items-center justify-center gap-2 transition-all">
+            <i data-lucide="search" class="w-4 h-4 sm:w-5 sm:h-5 shrink-0"></i>
+            <span id="runFinalSearchLabel" class="truncate">선택한 조건으로 병원 검색하기</span>
+          </button>
+          <p id="searchDirtyHint" class="hidden text-center text-xs font-bold text-blue-700 mt-1.5">
+            ↑ 위 조건이 변경되었습니다. 버튼을 눌러 병원을 조회해 주세요.
+          </p>
+        </div>
       </div>
     </section>
 
@@ -2060,6 +2082,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       userInteracted: Boolean(INIT_ITEM || INIT_HOSPITAL_YKIHO),
       deptPickerOpen: false,
       pendingSubSelect: false,
+      searchDirty: false,
       mode: INIT_HOSPITAL_YKIHO ? 'hospital' : 'item',
       hospSearchList: [],
       hospDetail: null,
@@ -2415,7 +2438,9 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       renderQuickOptions();
       renderDeptSelect();
       renderItemSelect(false);
+      updateFinalSearchButton();
       await loadPrices();
+      updateFinalSearchButton();
     }
 
     function renderPopularChips() {
@@ -2438,11 +2463,13 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
           state.userInteracted = true;
           state.activeCatSlug = slug;
           state.activeDept = tab.dept;
-          state.pendingSubSelect = true;
+          state.pendingSubSelect = false;
+          state.item = 'ALL:' + slug;
           itemInput.value = '';
           syncClearBtn();
           renderPopularChips();
           renderQuickOptions(true);
+          markSearchDirty();
         });
       });
       const toggleBtn = document.getElementById('toggleDeptPickerBtn');
@@ -2505,9 +2532,11 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
           state.item = b.getAttribute('data-opt-code');
           state.compareIds = [];
           state.visibleCount = PAGE_SIZE;
+          itemInput.value = '';
+          syncClearBtn();
           renderQuickOptions(false);
           renderItemSelect(false);
-          loadPrices(true);
+          markSearchDirty();
         });
       });
       const moreBtn = document.getElementById('quickMoreBtn');
@@ -2898,9 +2927,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
     function getFriendlyItemTitle() {
       const d = state.data;
       const tab = POPULAR_TABS.find((t) =>
-        t.slug === state.activeCatSlug ||
         state.item === 'ALL:' + t.slug ||
-        t.defaultCode === state.item ||
         (t.quickOptions || []).some((q) => q.code === state.item)
       );
       if (tab) {
@@ -2908,6 +2935,8 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
         const qOpt = (tab.quickOptions || []).find((q) => q.code === state.item);
         if (qOpt) return tab.label + ' (' + qOpt.label + ')';
       }
+      const metaIt = (state.meta?.items || []).find((i) => i.npay_cd === state.item);
+      if (metaIt) return formatReadableItemName(metaIt.npay_kor_nm);
       return d?.item?.npay_kor_nm || '비급여 진료비';
     }
 
@@ -2995,7 +3024,64 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       return [...exact, ...syn].slice(0, 15);
     }
 
-    function applySelectedItem(code, name) {
+    function updateFinalSearchButton() {
+      const lbl = document.getElementById('runFinalSearchLabel');
+      const btn = document.getElementById('runFinalSearchBtn');
+      const hint = document.getElementById('searchDirtyHint');
+      const resBox = document.getElementById('itemResultsContainer');
+      if (!lbl || !btn) return;
+      const sidoSel = document.getElementById('sidoSelect');
+      const sidoNm = (sidoSel && sidoSel.options[sidoSel.selectedIndex]) ? sidoSel.options[sidoSel.selectedIndex].textContent : '서울';
+      const regionTxt = (state.sggu && state.sggu !== 'ALL' && state.sgguName) ? (sidoNm + ' ' + state.sgguName) : (sidoNm + ' 전체');
+      const itemTxt = getFriendlyItemTitle();
+      lbl.textContent = regionTxt + ' · ' + itemTxt + ' 병원 조회하기';
+      if (state.searchDirty) {
+        btn.classList.add('ring-4', 'ring-blue-500/30', 'shadow-lg');
+        if (hint) hint.classList.remove('hidden');
+        if (resBox) resBox.classList.add('opacity-55', 'transition-opacity');
+      } else {
+        btn.classList.remove('ring-4', 'ring-blue-500/30', 'shadow-lg');
+        if (hint) hint.classList.add('hidden');
+        if (resBox) resBox.classList.remove('opacity-55');
+      }
+    }
+
+    function markSearchDirty() {
+      state.searchDirty = true;
+      updateFinalSearchButton();
+    }
+
+    function executeFinalSearch() {
+      const typed = itemInput.value.trim();
+      if (typed) {
+        const matches = getItemMatches(typed);
+        const curFound = (state.meta?.items || []).find((i) => i.npay_cd === state.item);
+        const curLabel = curFound ? formatReadableItemName(curFound.npay_kor_nm) : '';
+        if (matches.length && typed !== curLabel) {
+          applySelectedItem(matches[0].npay_cd, matches[0].npay_kor_nm, false);
+        }
+      }
+      state.userInteracted = true;
+      state.searchDirty = false;
+      state.visibleCount = PAGE_SIZE;
+      updateFinalSearchButton();
+      loadPrices(true);
+    }
+
+    async function fetchSgguListSilently(sidoCd) {
+      const sel = document.getElementById('sgguSelect');
+      if (sel) sel.innerHTML = '<option value="ALL">시·군·구 불러오는 중...</option>';
+      try {
+        const res = await fetch('/api/sggus?sido=' + encodeURIComponent(sidoCd));
+        const data = await res.json();
+        renderSgguSelect(data.sgguList || []);
+      } catch (e) {
+        if (sel) sel.innerHTML = '<option value="ALL">시·군·구 전체</option>';
+      }
+      updateFinalSearchButton();
+    }
+
+    function applySelectedItem(code, name, runNow = false) {
       state.userInteracted = true;
       state.pendingSubSelect = false;
       state.item = code;
@@ -3016,15 +3102,23 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       renderQuickOptions();
       renderDeptSelect();
       renderItemSelect(false);
-      loadPrices(true);
+      if (runNow) {
+        state.searchDirty = false;
+        updateFinalSearchButton();
+        loadPrices(true);
+      } else {
+        markSearchDirty();
+      }
     }
 
     function triggerFirstItemMatch() {
       const matches = getItemMatches(itemInput.value);
       if (matches.length) {
-        applySelectedItem(matches[0].npay_cd, matches[0].npay_kor_nm);
+        applySelectedItem(matches[0].npay_cd, matches[0].npay_kor_nm, true);
       } else if (itemInput.value.trim()) {
-        showToast('일치하는 항목이 없어요. 진료과 전체 버튼을 눌러 골라 보세요.');
+        showToast('일치하는 항목이 없어요. 전체 진료과 찾기 버튼을 눌러 골라 보세요.');
+      } else {
+        executeFinalSearch();
       }
     }
 
@@ -3056,7 +3150,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       }
     });
     document.getElementById('itemSearchBtn').addEventListener('click', triggerFirstItemMatch);
-    document.getElementById('itemSearchSubmitBtn').addEventListener('click', triggerFirstItemMatch);
+    document.getElementById('runFinalSearchBtn').addEventListener('click', executeFinalSearch);
     document.addEventListener('click', (e) => {
       if (!itemInput.contains(e.target) && !itemDropdown.contains(e.target)) itemDropdown.classList.add('hidden');
     });
@@ -3085,7 +3179,8 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       state.sggu = 'ALL';
       state.sgguName = '';
       state.visibleCount = PAGE_SIZE;
-      loadPrices(true);
+      markSearchDirty();
+      fetchSgguListSilently(state.sido);
     });
     document.getElementById('sgguSelect').addEventListener('change', (e) => {
       state.userInteracted = true;
@@ -3093,7 +3188,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       const opt = e.target.options[e.target.selectedIndex];
       state.sgguName = state.sggu === 'ALL' ? '' : (opt ? opt.textContent : '');
       state.visibleCount = PAGE_SIZE;
-      loadPrices(true);
+      markSearchDirty();
     });
     document.getElementById('loadMoreBtn').addEventListener('click', () => {
       state.visibleCount += PAGE_SIZE;
@@ -3478,13 +3573,13 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
 </html>`;
 }
 
-const CACHE_VERSION = 'v4.8';
+const CACHE_VERSION = 'v5.0';
 
 function getEdgeCacheTtl(path) {
   if (path === '/sitemap.xml') return 21600;
   if (path.startsWith('/price/')) return 21600;
   if (path.startsWith('/hospital/')) return 21600;
-  if (path === '/api/prices' || path === '/api/hospital-search' || path === '/api/hospital-prices') return 21600;
+  if (path === '/api/prices' || path === '/api/sggus' || path === '/api/hospital-search' || path === '/api/hospital-prices') return 21600;
   if (path === '/api/meta' || path === '/') return 3600;
   return 0;
 }
@@ -3678,6 +3773,18 @@ export default {
       ).bind(ykiho).all();
 
       return jsonRes({ hospital: hosp || null, prices: pricesRes.results || [] }, 200, 300, 21600, (pricesRes.results || []).length === 0);
+    }
+
+    if (path === '/api/sggus') {
+      const sidoCd = (url.searchParams.get('sido') || '110000').trim();
+      const sgguRows = await env.DB.prepare(
+        `SELECT DISTINCT sggu_cd AS cd, sggu_nm AS nm
+         FROM hospitals
+         WHERE sido_cd = ? AND sggu_cd != '' AND sggu_cd != '000000' AND sggu_nm != '' AND sggu_nm != '전체'
+         ORDER BY sggu_nm ASC`
+      ).bind(sidoCd).all();
+      const list = sgguRows.results || [];
+      return jsonRes({ sidoCd, sgguList: list }, 200, 600, 21600, list.length === 0);
     }
 
     if (path === '/api/meta') {
