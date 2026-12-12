@@ -1032,7 +1032,18 @@ function renderGuidesIndexPage() {
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap');
-    body { font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif; background: #F4F6F9; color: #191F28; }
+    body { font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif; background: #E9EEF3; color: #1E293B; }
+    /* v6.1 Eye-Comfort Soft Paper Tone (reduces OLED/LCD glare while preserving clarity) */
+    body .bg-white { background-color: #F7F9FB !important; }
+    body .bg-slate-50 { background-color: #EFF3F7 !important; }
+    body .border-slate-200, body .border-slate-200\\/90 { border-color: #D8E0EA !important; }
+    body .text-slate-900 { color: #1E293B !important; }
+    body .bg-blue-600 { background-color: #2558B8 !important; }
+    body .hover\\:bg-blue-700:hover { background-color: #1E499C !important; }
+    body .bg-blue-50, body .bg-blue-50\\/90, body .bg-blue-50\\/80 { background-color: #EAF0F8 !important; }
+    body .bg-emerald-50 { background-color: #EBF6F1 !important; }
+    body .bg-amber-50 { background-color: #FAF4E6 !important; }
+    body .bg-orange-100 { background-color: #FCEAD8 !important; }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -1121,7 +1132,18 @@ function renderGuideArticlePage(slug) {
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap');
-    body { font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif; background: #F4F6F9; color: #191F28; }
+    body { font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif; background: #E9EEF3; color: #1E293B; }
+    /* v6.1 Eye-Comfort Soft Paper Tone (reduces OLED/LCD glare while preserving clarity) */
+    body .bg-white { background-color: #F7F9FB !important; }
+    body .bg-slate-50 { background-color: #EFF3F7 !important; }
+    body .border-slate-200, body .border-slate-200\\/90 { border-color: #D8E0EA !important; }
+    body .text-slate-900 { color: #1E293B !important; }
+    body .bg-blue-600 { background-color: #2558B8 !important; }
+    body .hover\\:bg-blue-700:hover { background-color: #1E499C !important; }
+    body .bg-blue-50, body .bg-blue-50\\/90, body .bg-blue-50\\/80 { background-color: #EAF0F8 !important; }
+    body .bg-emerald-50 { background-color: #EBF6F1 !important; }
+    body .bg-amber-50 { background-color: #FAF4E6 !important; }
+    body .bg-orange-100 { background-color: #FCEAD8 !important; }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -1345,7 +1367,18 @@ function renderStaticPage(pageKey) {
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap');
-    body { font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif; background: #F4F6F9; color: #191F28; }
+    body { font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif; background: #E9EEF3; color: #1E293B; }
+    /* v6.1 Eye-Comfort Soft Paper Tone (reduces OLED/LCD glare while preserving clarity) */
+    body .bg-white { background-color: #F7F9FB !important; }
+    body .bg-slate-50 { background-color: #EFF3F7 !important; }
+    body .border-slate-200, body .border-slate-200\\/90 { border-color: #D8E0EA !important; }
+    body .text-slate-900 { color: #1E293B !important; }
+    body .bg-blue-600 { background-color: #2558B8 !important; }
+    body .hover\\:bg-blue-700:hover { background-color: #1E499C !important; }
+    body .bg-blue-50, body .bg-blue-50\\/90, body .bg-blue-50\\/80 { background-color: #EAF0F8 !important; }
+    body .bg-emerald-50 { background-color: #EBF6F1 !important; }
+    body .bg-amber-50 { background-color: #FAF4E6 !important; }
+    body .bg-orange-100 { background-color: #FCEAD8 !important; }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -1555,7 +1588,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap');
-    body { font-family: 'Noto Sans KR', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; background: #F4F6F9; color: #191F28; }
+    body { font-family: 'Noto Sans KR', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; background: #E9EEF3; color: #1E293B; }
     .tabular-nums { font-variant-numeric: tabular-nums; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
@@ -1573,6 +1606,17 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
     }
     .result-flash { animation: ulmaFlash 0.85s ease-out; }
     .result-fade { animation: ulmaFade 0.28s ease-out; }
+    /* v6.1 Eye-Comfort Soft Paper Tone (reduces OLED/LCD glare while preserving clarity) */
+    body .bg-white { background-color: #F7F9FB !important; }
+    body .bg-slate-50 { background-color: #EFF3F7 !important; }
+    body .border-slate-200, body .border-slate-200\\/90 { border-color: #D8E0EA !important; }
+    body .text-slate-900 { color: #1E293B !important; }
+    body .bg-blue-600 { background-color: #2558B8 !important; }
+    body .hover\\:bg-blue-700:hover { background-color: #1E499C !important; }
+    body .bg-blue-50, body .bg-blue-50\\/90, body .bg-blue-50\\/80 { background-color: #EAF0F8 !important; }
+    body .bg-emerald-50 { background-color: #EBF6F1 !important; }
+    body .bg-amber-50 { background-color: #FAF4E6 !important; }
+    body .bg-orange-100 { background-color: #FCEAD8 !important; }
   </style>
 </head>
 <body class="min-h-screen pb-32">
@@ -3683,7 +3727,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
 </html>`;
 }
 
-const CACHE_VERSION = 'v6.0';
+const CACHE_VERSION = 'v6.1';
 
 function getEdgeCacheTtl(path) {
   if (path === '/sitemap.xml') return 21600;
