@@ -1531,12 +1531,18 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       </a>
       <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
         <button id="openGuideModalBtn" type="button"
-          class="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs sm:text-sm font-bold flex items-center gap-1 sm:gap-1.5 shrink-0 whitespace-nowrap transition">
+          class="px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-[11px] sm:text-sm font-bold flex items-center gap-1 sm:gap-1.5 shrink-0 whitespace-nowrap transition">
           <i data-lucide="lightbulb" class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-300"></i>
-          <span>이용 팁</span>
+          <span><span class="hidden sm:inline">이용 </span>팁</span>
+        </button>
+        <button id="headerShareSiteBtn" type="button" title="얼마케어 사이트 링크 복사"
+          class="px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-sky-400/30 hover:bg-sky-400/45 border border-sky-200/60 text-white text-[11px] sm:text-sm font-extrabold flex items-center gap-1 sm:gap-1.5 shrink-0 whitespace-nowrap transition">
+          <i data-lucide="link-2" class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-sky-200"></i>
+          <span class="sm:hidden">공유</span>
+          <span class="hidden sm:inline">링크 복사</span>
         </button>
         <button id="openInstallModalBtn" type="button"
-          class="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-emerald-400/25 hover:bg-emerald-400/35 border border-emerald-200/50 text-emerald-50 text-xs sm:text-sm font-bold flex items-center gap-1 sm:gap-1.5 shrink-0 whitespace-nowrap transition">
+          class="px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-emerald-400/25 hover:bg-emerald-400/35 border border-emerald-200/50 text-emerald-50 text-[11px] sm:text-sm font-bold flex items-center gap-1 sm:gap-1.5 shrink-0 whitespace-nowrap transition">
           <i data-lucide="smartphone" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i>
           <span>앱 설치</span>
         </button>
@@ -2775,7 +2781,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
             '<div class="min-w-0">' +
               '<div class="flex items-start justify-between gap-2">' +
                 '<button type="button" data-open-hosp="' + h.ykiho + '" data-hosp-nm="' + h.yadm_nm.replace(/"/g, '&quot;') + '" data-hosp-sido="' + (h.sido_cd || state.sido) + '" class="text-left group min-w-0"><h3 class="text-[15px] sm:text-base font-extrabold text-slate-900 group-hover:text-blue-700 leading-snug break-words inline">' + dispName + '</h3><span class="ml-1.5 text-[11px] font-bold text-blue-600 align-middle whitespace-nowrap">가격표 ›</span></button>' +
-                '<button type="button" data-copy-hosp="' + h.ykiho + '" data-copy-nm="' + dispName.replace(/"/g, '&quot;') + '" data-copy-amt="' + h.cur_amt + '" data-copy-region="' + (h.sido_nm + ' ' + h.sggu_nm).replace(/"/g, '&quot;') + '" data-copy-diff="' + diffPct + '" class="px-2.5 py-0.5 rounded-lg bg-blue-50 hover:bg-blue-600 border border-blue-200 hover:border-blue-600 text-blue-700 hover:text-white text-[11px] font-extrabold shrink-0 whitespace-nowrap transition">🔗 링크 복사</button>' +
+                '<button type="button" data-copy-hosp="' + h.ykiho + '" data-copy-nm="' + dispName.replace(/"/g, '&quot;') + '" data-copy-amt="' + h.cur_amt + '" data-copy-region="' + (h.sido_nm + ' ' + h.sggu_nm).replace(/"/g, '&quot;') + '" data-copy-diff="' + h.diffPct + '" class="px-2.5 py-0.5 rounded-lg bg-blue-50 hover:bg-blue-600 border border-blue-200 hover:border-blue-600 text-blue-700 hover:text-white text-[11px] font-extrabold shrink-0 whitespace-nowrap transition">🔗 링크 복사</button>' +
               '</div>' +
               '<div class="text-xs text-slate-500 mt-0.5 truncate">' + h.sido_nm + ' ' + h.sggu_nm + (h.yadm_npay_nm ? ' · ' + h.yadm_npay_nm : '') + '</div>' +
             '</div>' +
@@ -2898,6 +2904,21 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
         if (qOpt) return tab.label + ' (' + qOpt.label + ')';
       }
       return d?.item?.npay_kor_nm || '비급여 진료비';
+    }
+
+    // Top header site-wide link copy button
+    const headerShareBtn = document.getElementById('headerShareSiteBtn');
+    if (headerShareBtn) {
+      headerShareBtn.addEventListener('click', async () => {
+        const copyText = '[얼마케어] 같은 치료인데 우리 동네 병원은 얼마일까?\\n전국 17개 시·도 753개 비급여 진료비 10초 비교 (심평원 공식·무료)\\n👉 https://ulmacare.com';
+        const ok = await copyTextReliable(copyText);
+        if (ok) {
+          flashCopyButton(headerShareBtn, '복사됨 ✓');
+          showToast('얼마케어 사이트 링크가 복사되었어요! 가족·지인에게 바로 보내세요.');
+        } else {
+          showToast('주소창 링크(ulmacare.com)를 복사해 공유해 주세요.');
+        }
+      });
     }
 
     // Share current search result: copy Kakao/Cafe-ready price summary + link
@@ -3452,7 +3473,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
 </html>`;
 }
 
-const CACHE_VERSION = 'v4.6';
+const CACHE_VERSION = 'v4.7';
 
 function getEdgeCacheTtl(path) {
   if (path === '/sitemap.xml') return 21600;
