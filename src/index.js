@@ -1736,30 +1736,6 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
           </div>
         </div>
 
-        <!-- Step 3: Optional Direct Keyword Search (Bottom) -->
-        <div class="space-y-1.5">
-          <div class="text-xs font-extrabold text-slate-500 flex items-center gap-1.5">
-            <span class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-slate-400 text-white text-[10px]">3</span>
-            <span>위 목록에 없으면 증상·진료명 직접 입력 (선택)</span>
-          </div>
-          <div class="relative">
-            <button id="itemSearchBtn" type="button" aria-label="항목 찾기"
-              class="absolute left-1.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-blue-600 transition">
-              <i data-lucide="search" class="w-4 h-4"></i>
-            </button>
-            <input id="itemSearchInput" type="text" autocomplete="off"
-              placeholder="증상·진료명 직접 검색 (예: 허리, 1인실, 백내장, 수면내시경)"
-              class="w-full h-11 pl-10 pr-10 rounded-xl bg-slate-50 border border-slate-300 text-sm sm:text-base font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500" />
-            <button id="itemSearchClearBtn" type="button" aria-label="검색어 지우기"
-              class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold flex items-center justify-center transition">
-              ✕
-            </button>
-            <div id="itemSearchDropdown"
-              class="hidden absolute left-0 right-0 top-12 z-30 bg-white rounded-xl border border-slate-300 shadow-2xl overflow-hidden max-h-72 overflow-y-auto">
-            </div>
-          </div>
-        </div>
-
         <!-- Step 4: Final Confirm & Search CTA Button -->
         <div class="pt-1">
           <button id="runFinalSearchBtn" type="button"
@@ -1991,23 +1967,30 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
 
   <!-- 3-Step Department Explorer Modal (1. 대분류 진료과 -> 2. 중분류 -> 3. 세부 항목) -->
   <div id="deptModal" class="hidden fixed inset-0 z-50 bg-slate-900/65 flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="bg-white w-full sm:max-w-2xl rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden max-h-[88vh] flex flex-col">
-      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-2 bg-slate-50/80">
+    <div class="bg-white w-full sm:max-w-2xl rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden max-h-[90dvh] flex flex-col">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2 bg-slate-50/80">
         <div class="min-w-0">
-          <h3 class="text-base sm:text-lg font-extrabold text-slate-900">📂 전체 753개 진료과별 찾기</h3>
+          <h3 class="text-base sm:text-lg font-extrabold text-slate-900">📂 전체 진료과별 찾기</h3>
           <div id="deptModalBreadcrumb" class="flex flex-wrap items-center gap-1 text-xs font-bold text-slate-500 mt-0.5"></div>
         </div>
         <button id="closeDeptModalBtn" type="button" aria-label="창 닫기"
           class="w-9 h-9 rounded-full bg-white border border-slate-200 hover:bg-slate-100 text-base font-bold flex items-center justify-center shrink-0">✕</button>
       </div>
-      <div class="px-4 py-3 border-b border-slate-100 bg-white">
-        <div class="relative">
-          <input id="deptModalSearchInput" type="text" autocomplete="off"
-            placeholder="이 창 안에서 바로 찾기 (예: 백내장, 1인실, 진단서, 추나, 탈모)"
-            class="w-full h-10 pl-3.5 pr-9 rounded-xl bg-slate-50 border border-slate-300 text-sm font-medium text-slate-900 focus:outline-none focus:border-blue-500" />
-          <button id="deptModalSearchClear" type="button"
-            class="hidden absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-slate-200 text-slate-700 text-xs font-bold flex items-center justify-center">✕</button>
-        </div>
+      <div class="px-4 py-2.5 border-b border-slate-100 bg-white">
+        <form id="deptModalSearchForm" action="javascript:void(0)" class="relative flex items-center gap-1.5">
+          <div class="relative flex-1">
+            <input id="deptModalSearchInput" type="search" inputmode="search" enterkeyhint="search" autocomplete="off"
+              placeholder="직접 검색 (예: 백내장, 1인실, 진단서, 추나)"
+              class="w-full h-10 pl-3.5 pr-8 rounded-xl bg-slate-50 border border-slate-300 text-sm font-medium text-slate-900 focus:outline-none focus:border-blue-500" />
+            <button id="deptModalSearchClear" type="button" aria-label="검색어 지우기"
+              class="hidden absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-slate-200 text-slate-700 text-xs font-bold flex items-center justify-center">✕</button>
+          </div>
+          <button id="deptModalSearchSubmitBtn" type="submit" aria-label="검색 실행"
+            class="h-10 px-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-extrabold flex items-center gap-1 shrink-0 transition">
+            <i data-lucide="search" class="w-4 h-4"></i>
+            <span>검색</span>
+          </button>
+        </form>
       </div>
       <div id="deptModalBody" class="p-4 overflow-y-auto space-y-2.5 flex-1"></div>
     </div>
@@ -2412,8 +2395,6 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
         state.item = 'GRP:' + deptDef.id + '|' + subName;
         state.compareIds = [];
         state.visibleCount = PAGE_SIZE;
-        itemInput.value = '';
-        syncClearBtn();
         closeDeptModal();
         renderPopularChips();
         renderQuickOptions();
@@ -2495,8 +2476,6 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
           state.activeDept = tab.dept;
           state.pendingSubSelect = false;
           state.item = 'ALL:' + slug;
-          itemInput.value = '';
-          syncClearBtn();
           renderPopularChips();
           renderQuickOptions(true);
           markSearchDirty();
@@ -2561,8 +2540,6 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
           state.item = b.getAttribute('data-opt-code');
           state.compareIds = [];
           state.visibleCount = PAGE_SIZE;
-          itemInput.value = '';
-          syncClearBtn();
           renderQuickOptions(false);
           renderItemSelect(false);
           markSearchDirty();
@@ -3022,22 +2999,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       }
     });
 
-    // Everyday-Word + Full 753-Item Autocomplete Search
-    const itemInput = document.getElementById('itemSearchInput');
-    const itemDropdown = document.getElementById('itemSearchDropdown');
-    const itemClearBtn = document.getElementById('itemSearchClearBtn');
-
-    function syncClearBtn() {
-      if (itemInput.value.trim()) itemClearBtn.classList.remove('hidden');
-      else itemClearBtn.classList.add('hidden');
-    }
-
-    itemClearBtn.addEventListener('click', () => {
-      itemInput.value = '';
-      syncClearBtn();
-      itemDropdown.classList.add('hidden');
-      itemInput.focus();
-    });
+    // Everyday-Word + Full 753-Item Synonym Search (used inside Dept Explorer Modal)
 
     function getItemMatches(query) {
       const q = (query || '').trim().toLowerCase();
@@ -3087,15 +3049,6 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
     }
 
     function executeFinalSearch() {
-      const typed = itemInput.value.trim();
-      if (typed) {
-        const matches = getItemMatches(typed);
-        const curFound = (state.meta?.items || []).find((i) => i.npay_cd === state.item);
-        const curLabel = curFound ? formatReadableItemName(curFound.npay_kor_nm) : '';
-        if (matches.length && typed !== curLabel) {
-          applySelectedItem(matches[0].npay_cd, matches[0].npay_kor_nm, false);
-        }
-      }
       state.userInteracted = true;
       state.searchDirty = false;
       state.visibleCount = PAGE_SIZE;
@@ -3130,9 +3083,6 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
         state.activeCatSlug = POPULAR_TABS.some((t) => t.slug === found.item_slug) ? found.item_slug : '';
       }
       state.visibleCount = PAGE_SIZE;
-      itemInput.value = formatReadableItemName(name);
-      syncClearBtn();
-      itemDropdown.classList.add('hidden');
       renderPopularChips();
       renderQuickOptions();
       renderDeptSelect();
@@ -3146,60 +3096,40 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       }
     }
 
-    function triggerFirstItemMatch() {
-      const matches = getItemMatches(itemInput.value);
-      if (matches.length) {
-        applySelectedItem(matches[0].npay_cd, matches[0].npay_kor_nm, true);
-      } else if (itemInput.value.trim()) {
-        showToast('일치하는 항목이 없어요. 전체 진료과 찾기 버튼을 눌러 골라 보세요.');
-      } else {
-        executeFinalSearch();
-      }
-    }
-
-    itemInput.addEventListener('focus', () => { itemInput.select(); });
-    itemInput.addEventListener('input', (e) => {
-      syncClearBtn();
-      const q = e.target.value.trim();
-      if (!q || !state.meta) { itemDropdown.classList.add('hidden'); return; }
-      const matches = getItemMatches(q);
-      itemDropdown.innerHTML = matches.length
-        ? matches.map((m) =>
-            '<button type="button" data-code="' + m.npay_cd + '" data-nm="' + m.npay_kor_nm.replace(/"/g, '&quot;') + '" ' +
-            'class="w-full text-left px-4 py-3 text-sm sm:text-base hover:bg-blue-50 border-b border-slate-100 last:border-0 font-bold text-slate-900 flex items-center justify-between gap-2">' +
-            '<span class="truncate">' + formatReadableItemName(m.npay_kor_nm) + '</span>' +
-            '<span class="text-xs text-slate-400 shrink-0">' + m.npay_cd + '</span></button>'
-          ).join('')
-        : '<div class="px-4 py-3.5 text-sm text-slate-500">일치하는 항목이 없어요. 진료과 전체 버튼에서 골라 보세요.</div>';
-      itemDropdown.querySelectorAll('button[data-code]').forEach((b) => {
-        b.addEventListener('click', () => {
-          applySelectedItem(b.getAttribute('data-code'), b.getAttribute('data-nm'));
-        });
-      });
-      itemDropdown.classList.remove('hidden');
-    });
-    itemInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        triggerFirstItemMatch();
-      }
-    });
-    document.getElementById('itemSearchBtn').addEventListener('click', triggerFirstItemMatch);
     document.getElementById('runFinalSearchBtn').addEventListener('click', executeFinalSearch);
-    document.addEventListener('click', (e) => {
-      if (!itemInput.contains(e.target) && !itemDropdown.contains(e.target)) itemDropdown.classList.add('hidden');
-    });
 
     const deptModalEl = document.getElementById('deptModal');
     document.getElementById('closeDeptModalBtn').addEventListener('click', closeDeptModal);
     deptModalEl.addEventListener('click', (e) => { if (e.target === deptModalEl) closeDeptModal(); });
+    const dmSearchForm = document.getElementById('deptModalSearchForm');
     const dmSearchIn = document.getElementById('deptModalSearchInput');
     const dmSearchClr = document.getElementById('deptModalSearchClear');
+    const dmBodyEl = document.getElementById('deptModalBody');
+    const dismissModalKeyboard = () => {
+      dmSearchIn.blur();
+      if (document.activeElement && typeof document.activeElement.blur === 'function') {
+        document.activeElement.blur();
+      }
+      setTimeout(() => { dmSearchIn.blur(); }, 50);
+    };
     dmSearchIn.addEventListener('input', (e) => {
       deptModalState.query = e.target.value;
       dmSearchClr.classList.toggle('hidden', !deptModalState.query.trim());
       renderDeptModal();
     });
+    if (dmSearchForm) {
+      dmSearchForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        deptModalState.query = dmSearchIn.value;
+        dmSearchClr.classList.toggle('hidden', !deptModalState.query.trim());
+        renderDeptModal();
+        dismissModalKeyboard();
+      });
+    }
+    if (dmBodyEl) {
+      dmBodyEl.addEventListener('touchstart', dismissModalKeyboard, { passive: true });
+      dmBodyEl.addEventListener('scroll', dismissModalKeyboard, { passive: true });
+    }
     dmSearchClr.addEventListener('click', () => {
       dmSearchIn.value = '';
       deptModalState.query = '';
@@ -3608,7 +3538,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
 </html>`;
 }
 
-const CACHE_VERSION = 'v5.1';
+const CACHE_VERSION = 'v5.3';
 
 function getEdgeCacheTtl(path) {
   if (path === '/sitemap.xml') return 21600;
@@ -4335,7 +4265,7 @@ export default {
 
     return new Response(
       renderAppHtml({ seoTitle, seoDesc, seoUrl: url.href, canonicalUrl, robotsMeta, seoJsonLd: '', seoSectionHtml: '', initialSido, initialItem, initialSggu, initialHospitalYkiho }),
-      { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': initialHospitalYkiho ? 'public, max-age=600, s-maxage=21600' : 'public, max-age=300, s-maxage=3600' } }
+      { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': initialHospitalYkiho ? 'public, max-age=0, s-maxage=21600' : 'public, max-age=0, s-maxage=3600' } }
     );
   },
 
