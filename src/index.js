@@ -2643,7 +2643,14 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       const retryBtnClass = canOfferAll
         ? 'px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 text-xs sm:text-sm font-bold'
         : 'px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-extrabold';
+      const sidoOpt = (state.meta?.sidos || []).find((s) => s.code === state.sido);
+      const sidoLabel = sidoOpt ? sidoOpt.name : (state.data?.sidoName || '');
+      const curRegionTxt = (state.sggu && state.sggu !== 'ALL' && state.sgguName)
+        ? (sidoLabel + ' ' + state.sgguName).trim()
+        : (sidoLabel ? (sidoLabel + ' 전체') : '선택 지역');
+      const curItemTxt = getFriendlyItemTitle();
       return '<div class="md:col-span-2 bg-white rounded-2xl p-6 sm:p-7 text-center border ' + (isDelay ? 'border-amber-200' : 'border-slate-200') + ' space-y-3">' +
+        '<div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-bold">📍 ' + curRegionTxt + ' · ' + curItemTxt + '</div>' +
         '<div class="text-base font-extrabold text-slate-900">' + titleMsg + '</div>' +
         '<div class="text-xs sm:text-sm text-slate-600 leading-relaxed break-keep">' + subMsg + '</div>' +
         '<div class="flex flex-wrap items-center justify-center gap-2 pt-1">' +
@@ -2694,6 +2701,9 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
         const data = await res.json();
         if (mySeq !== priceReqSeq) return;
         state.data = data;
+        state.lastSearchedSggu = state.sggu || 'ALL';
+        state.lastSearchedSgguName = state.sgguName || '';
+        state.lastSearchedItemLabel = getFriendlyItemTitle();
         state.qty = data.guide?.defaultQty || 1;
         state.compareIds = [];
         state.visibleCount = PAGE_SIZE;
@@ -2835,23 +2845,38 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
         const visibleList = filtered.slice(0, state.visibleCount);
         const remaining = filtered.length - visibleList.length;
 
+        const searchedSggu = state.lastSearchedSggu || state.sggu || 'ALL';
+        const searchedSgguName = state.lastSearchedSgguName || state.sgguName || '';
+        const queriedRegion = (searchedSggu !== 'ALL' && searchedSgguName)
+          ? (d.sidoName + ' ' + searchedSgguName)
+          : (d.sidoName + ' 전체');
+        const queriedItem = state.lastSearchedItemLabel || getFriendlyItemTitle();
+        const countLabel = filtered.length === baseHospitals.length
+          ? ('총 ' + filtered.length + '곳')
+          : (baseHospitals.length + '곳 중 ' + filtered.length + '곳');
+        const groupHint = d.isGroupAll ? ' <span class="text-blue-700 font-medium">· 파란 태그로 세부 항목 확인</span>' : '';
+
         let noticeHtml = '';
-        if (d.isGroupAll) {
-          noticeHtml += '<div class="md:col-span-2 bg-blue-50/80 border border-blue-200 rounded-2xl px-4 py-2.5 text-xs sm:text-sm text-blue-950">' +
-            '💡 <strong>전체 보기 모드</strong>: 주요 세부 항목을 함께 보여드려요. 각 병원 카드의 파란 태그로 세부 항목을 확인하세요.' +
-          '</div>';
-        }
-        if (isFallback && state.sggu !== 'ALL') {
+        if (isFallback && searchedSggu !== 'ALL') {
           noticeHtml = '<div class="md:col-span-2 bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">' +
-            '<span class="text-amber-950"><strong>' + (state.sgguName || '선택한 지역') + '</strong>에 이 항목 공개 병원이 없어 <strong>' + d.sidoName + ' 전체 ' + baseHospitals.length + '곳</strong> 시세를 대신 보여드려요.</span>' +
+            '<span class="text-amber-950">📍 <strong>' + queriedRegion + ' · ' + queriedItem + '</strong> 공개 병원이 없어 <strong>' + d.sidoName + ' 전체 ' + baseHospitals.length + '곳</strong>을 대신 보여드려요.' + groupHint + '</span>' +
             '<button type="button" id="expandToSidoBtn" class="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shrink-0">' + d.sidoName + ' 전체로 전환</button>' +
           '</div>';
-        } else if (state.sggu !== 'ALL' && baseHospitals.length < 3 && (d.totalSidoCount || 0) > baseHospitals.length) {
+        } else if (searchedSggu !== 'ALL' && baseHospitals.length < 3 && (d.totalSidoCount || 0) > baseHospitals.length) {
           noticeHtml = '<div class="md:col-span-2 bg-blue-50/90 border border-blue-200 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">' +
-            '<span class="text-slate-800"><strong>' + state.sgguName + '</strong>에는 이 항목 공개 병원이 <strong>' + baseHospitals.length + '곳</strong>뿐이에요.</span>' +
+            '<span class="text-slate-800">📍 <strong>' + queriedRegion + ' · ' + queriedItem + '</strong> 공개 병원이 <strong>' + baseHospitals.length + '곳</strong>뿐이에요.' + groupHint + '</span>' +
             '<button type="button" id="expandToSidoBtn" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shrink-0">' +
               d.sidoName + ' 전체 ' + d.totalSidoCount + '곳과 비교하기' +
             '</button>' +
+          '</div>';
+        } else if (d.isGroupAll) {
+          noticeHtml = '<div class="md:col-span-2 bg-blue-50/80 border border-blue-200 rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-blue-950">' +
+            '<span>💡 <strong>' + queriedRegion + ' · ' + queriedItem + '</strong> 조회 결과 (<strong>' + countLabel + '</strong>) — 각 병원 카드의 파란 태그로 세부 항목을 확인하세요.</span>' +
+          '</div>';
+        } else {
+          noticeHtml = '<div class="md:col-span-2 bg-slate-100/90 border border-slate-200 rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-slate-800">' +
+            '<span>📍 <strong>' + queriedRegion + ' · ' + queriedItem + '</strong> 조회 결과</span>' +
+            '<span class="text-xs font-extrabold text-blue-700 bg-white border border-blue-200 px-2.5 py-0.5 rounded-full">' + countLabel + '</span>' +
           '</div>';
         }
 
@@ -3004,8 +3029,9 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
         const deptId = sep >= 0 ? raw.slice(0, sep) : raw;
         const subName = sep >= 0 ? raw.slice(sep + 1) : 'ALL';
         const deptObj = DEPT_LIST.find((x) => x.id === deptId);
-        if (subName === 'ALL') return (deptObj ? deptObj.label.replace(/^[^가-힣a-zA-Z]+/, '').trim() : '선택 진료과') + ' 전체';
-        return subName;
+        const deptNm = deptObj ? deptObj.label.replace(/^[^가-힣a-zA-Z]+/, '').trim() : '';
+        if (subName === 'ALL') return (deptNm || '선택 진료과') + ' 전체';
+        return deptNm && !subName.includes(deptNm) ? (deptNm + ' · ' + subName) : subName;
       }
       const tab = POPULAR_TABS.find((t) =>
         state.item === 'ALL:' + t.slug ||
@@ -3607,7 +3633,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
 </html>`;
 }
 
-const CACHE_VERSION = 'v5.7';
+const CACHE_VERSION = 'v5.8';
 
 function getEdgeCacheTtl(path) {
   if (path === '/sitemap.xml') return 21600;
