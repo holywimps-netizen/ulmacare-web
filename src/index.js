@@ -1918,7 +1918,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
         </div>
       </div>
 
-      <div id="hospitalList" class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+      <div id="hospitalList" class="grid grid-cols-1 md:grid-cols-2 gap-2">
         <div class="md:col-span-2 bg-white rounded-2xl p-8 text-center border border-slate-200 text-base text-slate-600">데이터를 불러오는 중...</div>
       </div>
 
@@ -2534,13 +2534,13 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       const allCode = 'ALL:' + tab.slug;
       const allActive = !state.pendingSubSelect && state.item === allCode;
       const allBtnHtml = '<button type="button" data-opt-code="' + allCode + '" class="px-2.5 py-1 rounded-lg text-xs font-extrabold border shrink-0 transition ' +
-        (allActive ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-blue-50 text-blue-800 border-blue-300 hover:bg-blue-100') + '">' +
+        (allActive ? 'bg-orange-100 text-orange-900 border-orange-500 ring-1 ring-orange-400/40 shadow-sm' : 'bg-white text-slate-700 border-slate-300 hover:border-orange-300 hover:text-orange-700') + '">' +
         (allActive ? '✓ ' : '') + '전체 보기</button>';
 
       const optsHtml = tab.quickOptions.map((opt) => {
         const active = !state.pendingSubSelect && state.item === opt.code;
         return '<button type="button" data-opt-code="' + opt.code + '" class="px-2.5 py-1 rounded-lg text-xs font-bold border shrink-0 transition ' +
-          (active ? 'bg-blue-100 text-blue-800 border-blue-500 ring-1 ring-blue-500/30' : 'bg-white text-slate-700 border-slate-300 hover:border-blue-300 hover:text-blue-700') + '">' +
+          (active ? 'bg-orange-100 text-orange-900 border-orange-500 ring-1 ring-orange-400/40 font-extrabold shadow-sm' : 'bg-white text-slate-700 border-slate-300 hover:border-orange-300 hover:text-orange-700') + '">' +
           (active ? '✓ ' : '') + opt.label + '</button>';
       }).join('');
       listEl.innerHTML = allBtnHtml + optsHtml;
@@ -2932,34 +2932,39 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
           const dispName = cleanHospitalName(h.yadm_nm);
           const naverUrl = 'https://map.naver.com/p/search/' + encodeURIComponent((h.sggu_nm || '') + ' ' + dispName);
           const totalLine = state.qty > 1
-            ? '<div class="text-xs font-extrabold text-blue-700 tabular-nums whitespace-nowrap mt-0.5">' + state.qty + g.unit + ' 총 ' + fmtWon(h.total) + '</div>'
+            ? '<div class="text-[11px] font-extrabold text-blue-700 tabular-nums whitespace-nowrap leading-tight">' + state.qty + g.unit + ' 총 ' + fmtWon(h.total) + '</div>'
             : '';
-          return '<article class="bg-white rounded-2xl p-3 sm:p-3.5 shadow-sm border ' + (isCompared ? 'border-blue-500 ring-2 ring-blue-500/15' : 'border-slate-200/90') + ' flex flex-col justify-between gap-2">' +
+          const subTagHtml = (d.isGroupAll && h.item_short_label)
+            ? '<span class="text-[11px] font-bold text-violet-800 bg-violet-100 px-1.5 py-0.5 rounded whitespace-nowrap shrink-0">' + h.item_short_label + '</span>'
+            : '';
+          return '<article class="bg-white rounded-2xl px-3 py-2 sm:px-3.5 sm:py-2.5 shadow-sm border ' + (isCompared ? 'border-blue-500 ring-2 ring-blue-500/15' : 'border-slate-200/90') + ' flex flex-col justify-between gap-1.5">' +
             '<div class="flex items-center justify-between gap-2">' +
               '<div class="flex items-center gap-1.5 min-w-0">' +
-                '<span class="text-xs font-bold px-2 py-0.5 rounded-full border shrink-0 ' + badgeStyle + '">' + badgeText + '</span>' +
-                '<span class="text-xs text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded font-medium shrink-0">' + (h.cl_cd_nm || '병원') + '</span>' +
-                (d.isGroupAll && h.item_short_label ? '<span class="text-xs font-bold text-violet-800 bg-violet-100 px-1.5 py-0.5 rounded truncate">' + h.item_short_label + '</span>' : '') +
+                '<span class="text-[11px] font-bold px-2 py-0.5 rounded-full border shrink-0 ' + badgeStyle + '">' + badgeText + '</span>' +
+                '<span class="text-[11px] text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded font-medium shrink-0">' + (h.cl_cd_nm || '병원') + '</span>' +
               '</div>' +
-              '<div class="text-right shrink-0">' +
+              '<div class="text-right shrink-0 leading-tight">' +
                 '<div class="flex items-baseline justify-end gap-1">' +
                   '<span class="text-[11px] text-slate-400">1' + g.unit + '</span>' +
-                  '<span class="text-base sm:text-[17px] font-extrabold text-slate-900 tabular-nums whitespace-nowrap">' + fmtWon(h.cur_amt) + '</span>' +
+                  '<span class="text-[15px] sm:text-base font-extrabold text-slate-900 tabular-nums whitespace-nowrap">' + fmtWon(h.cur_amt) + '</span>' +
                 '</div>' +
                 totalLine +
               '</div>' +
             '</div>' +
             '<div class="min-w-0">' +
-              '<div class="flex items-start justify-between gap-2">' +
-                '<button type="button" data-open-hosp="' + h.ykiho + '" data-hosp-nm="' + h.yadm_nm.replace(/"/g, '&quot;') + '" data-hosp-sido="' + (h.sido_cd || state.sido) + '" class="text-left group min-w-0"><h3 class="text-[15px] sm:text-base font-extrabold text-slate-900 group-hover:text-blue-700 leading-snug break-words inline">' + dispName + '</h3><span class="ml-1.5 text-[11px] font-bold text-blue-600 align-middle whitespace-nowrap">가격표 ›</span></button>' +
-                '<button type="button" data-copy-hosp="' + h.ykiho + '" data-copy-nm="' + dispName.replace(/"/g, '&quot;') + '" data-copy-amt="' + h.cur_amt + '" data-copy-region="' + (h.sido_nm + ' ' + h.sggu_nm).replace(/"/g, '&quot;') + '" data-copy-diff="' + h.diffPct + '" class="px-2.5 py-0.5 rounded-lg bg-blue-50 hover:bg-blue-600 border border-blue-200 hover:border-blue-600 text-blue-700 hover:text-white text-[11px] font-extrabold shrink-0 whitespace-nowrap transition">🔗 링크 복사</button>' +
+              '<div class="flex items-center justify-between gap-2">' +
+                '<button type="button" data-open-hosp="' + h.ykiho + '" data-hosp-nm="' + h.yadm_nm.replace(/"/g, '&quot;') + '" data-hosp-sido="' + (h.sido_cd || state.sido) + '" class="text-left group min-w-0"><h3 class="text-[14.5px] sm:text-[15px] font-extrabold text-slate-900 group-hover:text-blue-700 leading-snug break-words inline">' + dispName + '</h3><span class="ml-1.5 text-[11px] font-bold text-blue-600 align-middle whitespace-nowrap">가격표 ›</span></button>' +
+                '<button type="button" data-copy-hosp="' + h.ykiho + '" data-copy-nm="' + dispName.replace(/"/g, '&quot;') + '" data-copy-amt="' + h.cur_amt + '" data-copy-region="' + (h.sido_nm + ' ' + h.sggu_nm).replace(/"/g, '&quot;') + '" data-copy-diff="' + h.diffPct + '" class="px-2 py-0.5 rounded-lg bg-blue-50 hover:bg-blue-600 border border-blue-200 hover:border-blue-600 text-blue-700 hover:text-white text-[11px] font-extrabold shrink-0 whitespace-nowrap transition">🔗 링크 복사</button>' +
               '</div>' +
-              '<div class="text-xs text-slate-500 mt-0.5 truncate">' + h.sido_nm + ' ' + h.sggu_nm + (h.yadm_npay_nm ? ' · ' + h.yadm_npay_nm : '') + '</div>' +
+              '<div class="flex items-center gap-1.5 mt-0.5 text-xs text-slate-500 min-w-0">' +
+                '<span class="truncate">' + h.sido_nm + ' ' + h.sggu_nm + '</span>' +
+                subTagHtml +
+              '</div>' +
             '</div>' +
             '<div class="grid grid-cols-3 gap-1.5 pt-1 border-t border-slate-100">' +
-              '<a href="' + naverUrl + '" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs sm:text-[13px] font-bold">N 지도후기</a>' +
-              '<a href="https://search.naver.com/search.naver?query=' + encodeURIComponent(dispName + ' 전화번호') + '" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-[13px] font-bold">전화·정보</a>' +
-              '<button type="button" data-compare="' + h.ykiho + '" class="flex items-center justify-center py-1.5 rounded-lg text-xs sm:text-[13px] font-bold border ' + (isCompared ? 'bg-blue-600 border-blue-600 text-white' : 'bg-blue-50 border-blue-200 text-blue-700') + '">' + (isCompared ? '담김 ✓' : '+ 비교') + '</button>' +
+              '<a href="' + naverUrl + '" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">N 지도후기</a>' +
+              '<a href="https://search.naver.com/search.naver?query=' + encodeURIComponent(dispName + ' 전화번호') + '" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center py-1 rounded-lg bg-slate-50 border border-slate-200 text-slate-800 text-xs font-bold">전화·정보</a>' +
+              '<button type="button" data-compare="' + h.ykiho + '" class="flex items-center justify-center py-1 rounded-lg text-xs font-bold border ' + (isCompared ? 'bg-blue-600 border-blue-600 text-white' : 'bg-blue-50 border-blue-200 text-blue-700') + '">' + (isCompared ? '담김 ✓' : '+ 비교') + '</button>' +
             '</div>' +
           '</article>';
         }).join('');
@@ -3678,7 +3683,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
 </html>`;
 }
 
-const CACHE_VERSION = 'v5.9';
+const CACHE_VERSION = 'v6.0';
 
 function getEdgeCacheTtl(path) {
   if (path === '/sitemap.xml') return 21600;
