@@ -1698,11 +1698,13 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
             <h2 id="hospDetailName" class="text-lg sm:text-xl font-extrabold text-slate-900 mt-1 break-words"></h2>
             <p id="hospDetailCount" class="text-xs sm:text-sm text-slate-500 mt-0.5"></p>
           </div>
-          <div class="flex items-center gap-1.5 shrink-0">
+          <div class="flex flex-wrap items-center gap-1.5 shrink-0">
             <a id="hospDetailNaverLink" href="#" target="_blank" rel="noopener noreferrer"
-              class="px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs sm:text-sm font-bold">N 지도후기</a>
+              class="px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs sm:text-sm font-bold whitespace-nowrap">N 지도후기</a>
             <button id="hospDetailShareBtn" type="button"
-              class="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 text-xs sm:text-sm font-bold whitespace-nowrap transition">링크 복사</button>
+              class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-sm text-xs sm:text-sm font-extrabold whitespace-nowrap transition">링크 복사</button>
+            <button id="closeHospDetailBtn" type="button" title="가격표 닫고 이전 목록으로 돌아가기"
+              class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-700 text-white text-xs sm:text-sm font-extrabold whitespace-nowrap transition">✕ 닫기</button>
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-2">
@@ -1711,6 +1713,10 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
           <button id="backToHospListBtn" type="button" class="hidden h-10 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs sm:text-sm font-bold text-slate-700">← 검색 목록</button>
         </div>
         <div id="hospDetailTable" class="divide-y divide-slate-100"></div>
+        <div class="pt-2 border-t border-slate-100 flex justify-center">
+          <button id="closeHospDetailBottomBtn" type="button"
+            class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 text-xs sm:text-sm font-extrabold transition">← 가격표 닫고 목록으로 돌아가기</button>
+        </div>
       </div>
     </section>
 
@@ -1752,7 +1758,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
             </div>
           </div>
           <button id="shareResultBtn" type="button" title="핵심 시세 요약과 링크 복사"
-            class="h-8 sm:h-9 px-2.5 sm:px-3 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 text-xs sm:text-sm font-extrabold flex items-center gap-1 shrink-0 whitespace-nowrap transition">
+            class="h-8 sm:h-9 px-3 sm:px-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-sm text-xs sm:text-sm font-extrabold flex items-center gap-1.5 shrink-0 whitespace-nowrap transition">
             <i data-lucide="link-2" class="w-3.5 h-3.5"></i>
             <span>링크 복사</span>
           </button>
@@ -2769,7 +2775,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
             '<div class="min-w-0">' +
               '<div class="flex items-start justify-between gap-2">' +
                 '<button type="button" data-open-hosp="' + h.ykiho + '" data-hosp-nm="' + h.yadm_nm.replace(/"/g, '&quot;') + '" data-hosp-sido="' + (h.sido_cd || state.sido) + '" class="text-left group min-w-0"><h3 class="text-[15px] sm:text-base font-extrabold text-slate-900 group-hover:text-blue-700 leading-snug break-words inline">' + dispName + '</h3><span class="ml-1.5 text-[11px] font-bold text-blue-600 align-middle whitespace-nowrap">가격표 ›</span></button>' +
-                '<button type="button" data-copy-hosp="' + h.ykiho + '" data-copy-nm="' + dispName.replace(/"/g, '&quot;') + '" data-copy-amt="' + h.cur_amt + '" data-copy-region="' + (h.sido_nm + ' ' + h.sggu_nm).replace(/"/g, '&quot;') + '" data-copy-diff="' + diffPct + '" class="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-blue-50 border border-slate-200 hover:border-blue-200 text-slate-600 hover:text-blue-700 text-[11px] font-bold shrink-0 whitespace-nowrap transition">링크 복사</button>' +
+                '<button type="button" data-copy-hosp="' + h.ykiho + '" data-copy-nm="' + dispName.replace(/"/g, '&quot;') + '" data-copy-amt="' + h.cur_amt + '" data-copy-region="' + (h.sido_nm + ' ' + h.sggu_nm).replace(/"/g, '&quot;') + '" data-copy-diff="' + diffPct + '" class="px-2.5 py-0.5 rounded-lg bg-blue-50 hover:bg-blue-600 border border-blue-200 hover:border-blue-600 text-blue-700 hover:text-white text-[11px] font-extrabold shrink-0 whitespace-nowrap transition">🔗 링크 복사</button>' +
               '</div>' +
               '<div class="text-xs text-slate-500 mt-0.5 truncate">' + h.sido_nm + ' ' + h.sggu_nm + (h.yadm_npay_nm ? ' · ' + h.yadm_npay_nm : '') + '</div>' +
             '</div>' +
@@ -2874,11 +2880,11 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       if (!btn) return;
       if (!btn.dataset.origHtml) btn.dataset.origHtml = btn.innerHTML;
       btn.textContent = doneLabel || '복사됨 ✓';
-      btn.classList.add('!bg-blue-600', '!text-white', '!border-blue-600');
+      btn.classList.add('!bg-emerald-600', '!text-white', '!border-emerald-600');
       clearTimeout(btn._copyTimer);
       btn._copyTimer = setTimeout(() => {
         btn.innerHTML = btn.dataset.origHtml;
-        btn.classList.remove('!bg-blue-600', '!text-white', '!border-blue-600');
+        btn.classList.remove('!bg-emerald-600', '!text-white', '!border-emerald-600');
         if (window.lucide) window.lucide.createIcons();
       }, 2000);
     }
@@ -3291,6 +3297,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
     }
 
     async function openHospitalDetail(ykiho, yadmNm = '', sidoCd = '') {
+      state.hospOpenedFromMode = state.searchMode;
       state.userInteracted = true;
       setSearchMode('hospital');
       const resEl = document.getElementById('hospitalSearchResults');
@@ -3395,9 +3402,28 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       state.hospFilterQuery = e.target.value;
       renderHospitalDetailTable();
     });
-    document.getElementById('backToHospListBtn').addEventListener('click', () => {
+    function closeHospitalDetail() {
       document.getElementById('hospitalDetailCard').classList.add('hidden');
-      document.getElementById('hospitalSearchResults').classList.remove('hidden');
+      if (state.hospOpenedFromMode === 'hospital' && state.hospSearchList.length > 0) {
+        document.getElementById('hospitalSearchResults').classList.remove('hidden');
+      } else {
+        setSearchMode('item');
+        if (typeof syncUrlWithState === 'function') syncUrlWithState();
+        if (!state.data) loadPrices();
+      }
+    }
+    document.getElementById('backToHospListBtn').addEventListener('click', closeHospitalDetail);
+    document.getElementById('closeHospDetailBtn').addEventListener('click', closeHospitalDetail);
+    document.getElementById('closeHospDetailBottomBtn').addEventListener('click', closeHospitalDetail);
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        const card = document.getElementById('hospitalDetailCard');
+        const deptModal = document.getElementById('deptModal');
+        const isDeptOpen = deptModal && !deptModal.classList.contains('hidden');
+        if (card && !card.classList.contains('hidden') && !isDeptOpen) {
+          closeHospitalDetail();
+        }
+      }
     });
     document.getElementById('hospDetailShareBtn').addEventListener('click', async () => {
       const btn = document.getElementById('hospDetailShareBtn');
@@ -3426,6 +3452,8 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
 </html>`;
 }
 
+const CACHE_VERSION = 'v4.6';
+
 function getEdgeCacheTtl(path) {
   if (path === '/sitemap.xml') return 21600;
   if (path.startsWith('/price/')) return 21600;
@@ -3435,13 +3463,19 @@ function getEdgeCacheTtl(path) {
   return 0;
 }
 
+function makeEdgeCacheKey(url) {
+  const keyUrl = new URL(url.toString());
+  keyUrl.searchParams.set('__cv', CACHE_VERSION);
+  return new Request(keyUrl.toString(), { method: 'GET' });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname;
     const edgeTtl = request.method === 'GET' ? getEdgeCacheTtl(path) : 0;
     const edgeCache = (edgeTtl > 0 && typeof caches !== 'undefined' && caches.default) ? caches.default : null;
-    const cacheKey = edgeCache ? new Request(url.toString(), { method: 'GET' }) : null;
+    const cacheKey = edgeCache ? makeEdgeCacheKey(url) : null;
 
     if (edgeCache && cacheKey) {
       const cachedRes = await edgeCache.match(cacheKey);
