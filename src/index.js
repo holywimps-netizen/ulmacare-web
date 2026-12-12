@@ -2897,7 +2897,12 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
 
     function getFriendlyItemTitle() {
       const d = state.data;
-      const tab = getActivePopularTab();
+      const tab = POPULAR_TABS.find((t) =>
+        t.slug === state.activeCatSlug ||
+        state.item === 'ALL:' + t.slug ||
+        t.defaultCode === state.item ||
+        (t.quickOptions || []).some((q) => q.code === state.item)
+      );
       if (tab) {
         if (state.item === 'ALL:' + tab.slug) return tab.label + ' 전체';
         const qOpt = (tab.quickOptions || []).find((q) => q.code === state.item);
@@ -3473,7 +3478,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
 </html>`;
 }
 
-const CACHE_VERSION = 'v4.7';
+const CACHE_VERSION = 'v4.8';
 
 function getEdgeCacheTtl(path) {
   if (path === '/sitemap.xml') return 21600;
