@@ -419,7 +419,7 @@ function buildServiceKeyParam(rawKey) {
   return k.includes('%') ? k : encodeURIComponent(k);
 }
 
-async function callHiraApi(operation, params, apiKey, timeoutMs = 13000) {
+async function callHiraApi(operation, params, apiKey, timeoutMs = 13000, maxHosts = HIRA_HOSTS.length) {
   const encodedKey = buildServiceKeyParam(apiKey);
   if (!encodedKey) {
     return { ok: false, error: 'HIRA_API_KEY가 설정되지 않았습니다.' };
@@ -430,7 +430,8 @@ async function callHiraApi(operation, params, apiKey, timeoutMs = 13000) {
     .join('&');
 
   let lastError = '알 수 없는 오류';
-  for (let i = 0; i < HIRA_HOSTS.length; i++) {
+  const hostLimit = Math.min(maxHosts, HIRA_HOSTS.length);
+  for (let i = 0; i < hostLimit; i++) {
     const url = `${HIRA_HOSTS[i]}/${operation}?serviceKey=${encodedKey}${qs ? '&' + qs : ''}`;
     const controller = new AbortController();
     const waitMs = i === 0 ? timeoutMs : 10000;
@@ -524,7 +525,7 @@ async function ensureAllItemsLoaded(env) {
   return { synced: true, count: stmts.length };
 }
 
-async function fetchAndCachePricesOnDemand(env, sidoCd, itemCd, sgguCd = '', clCd = '') {
+async function fetchAndCachePricesOnDemand(env, sidoCd, itemCd, sgguCd = '', clCd = '', fastMode = false) {
   await ensureCacheTable(env.DB);
   const cleanSggu = sgguCd && sgguCd !== 'ALL' ? String(sgguCd).trim() : '';
   const cleanCl = clCd ? String(clCd).trim() : '';
@@ -559,9 +560,10 @@ async function fetchAndCachePricesOnDemand(env, sidoCd, itemCd, sgguCd = '', clC
     'getNonPaymentItemHospList2',
     reqParams,
     env.HIRA_API_KEY,
-    12000
+    fastMode ? 7500 : 12000,
+    fastMode ? 1 : HIRA_HOSTS.length
   );
-  if (!apiRes.ok) {
+  if (!apiRes.ok && !fastMode) {
     apiRes = await callHiraApi(
       'getNonPaymentItemHospList2',
       { ...reqParams, numOfRows: 30 },
@@ -1739,13 +1741,19 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
         <!-- Step 4: Final Confirm & Search CTA Button -->
         <div class="pt-1">
           <button id="runFinalSearchBtn" type="button"
-            class="w-full min-h-[48px] px-3.5 sm:px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white shadow-md flex items-center justify-center gap-2 transition-all">
-            <span class="inline-flex items-center gap-1.5 text-[15px] sm:text-base font-extrabold shrink-0 whitespace-nowrap">
-              <i data-lucide="search" class="w-4 h-4 sm:w-5 sm:h-5 shrink-0"></i>
-              <span>조회하기</span>
+            class="w-full min-h-[48px] px-3.5 sm:px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] disabled:opacity-90 disabled:cursor-wait text-white shadow-md flex items-center justify-center gap-2 transition-all">
+            <span id="runFinalSearchIdle" class="flex items-center justify-center gap-2 min-w-0 w-full">
+              <span class="inline-flex items-center gap-1.5 text-[15px] sm:text-base font-extrabold shrink-0 whitespace-nowrap">
+                <i data-lucide="search" class="w-4 h-4 sm:w-5 sm:h-5 shrink-0"></i>
+                <span>조회하기</span>
+              </span>
+              <span class="text-blue-200/70 shrink-0">|</span>
+              <span id="runFinalSearchLabel" class="text-xs sm:text-sm font-semibold text-sky-100 truncate min-w-0">서울 전체 · 병원 비교</span>
             </span>
-            <span class="text-blue-200/70 shrink-0">|</span>
-            <span id="runFinalSearchLabel" class="text-xs sm:text-sm font-semibold text-sky-100 truncate min-w-0">서울 전체 · 병원 비교</span>
+            <span id="runFinalSearchLoading" class="hidden inline-flex items-center justify-center gap-2 text-[15px] sm:text-base font-extrabold whitespace-nowrap">
+              <span class="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+              <span>병원 데이터 조회 중...</span>
+            </span>
           </button>
           <p id="searchDirtyHint" class="hidden text-center text-xs font-bold text-blue-700 mt-1.5">
             ↑ 위 조건이 변경되었습니다. 버튼을 눌러 병원을 조회해 주세요.
@@ -2602,10 +2610,64 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       }
     }
 
+    window.switchToCurrentCatAll = function() {
+      const tab = POPULAR_TABS.find((t) => t.slug === state.activeCatSlug);
+      if (!tab) return;
+      state.userInteracted = true;
+      state.activeCatSlug = tab.slug;
+      state.activeDept = tab.dept;
+      state.pendingSubSelect = false;
+      state.item = 'ALL:' + tab.slug;
+      state.searchDirty = false;
+      state.visibleCount = PAGE_SIZE;
+      renderPopularChips();
+      renderQuickOptions(false);
+      updateFinalSearchButton();
+      loadPrices(true);
+    };
+
+    function buildDelayOrEmptyCardHtml(isDelay) {
+      const curTab = POPULAR_TABS.find((t) => t.slug === state.activeCatSlug);
+      const canOfferAll = curTab && state.item !== ('ALL:' + curTab.slug);
+      const rawSubTitle = curTab ? (SUB_TITLES[curTab.slug] || (curTab.label + ' 세부 종류')) : '';
+      const subNameClean = rawSubTitle.replace(/를 선택해 주세요|을 선택해 주세요/g, '').trim();
+      const titleMsg = isDelay
+        ? '심평원 공식 서버 응답이 잠시 지연되고 있어요.'
+        : '선택한 세부 항목의 공개 병원이 아직 없어요.';
+      const subMsg = canOfferAll
+        ? ('잠시 후 다시 시도하시거나, 위 <strong>"' + subNameClean + '"</strong>의 <strong>"전체 보기"</strong>를 눌러 조회해 보세요.')
+        : '잠시 후 다시 조회하시거나, 지역을 <strong>시·군·구 전체</strong>로 넓혀서 확인해 보세요.';
+      const allBtn = canOfferAll
+        ? ('<button type="button" onclick="switchToCurrentCatAll()" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-extrabold shadow-sm">' + curTab.label + ' "전체 보기"로 조회</button>')
+        : '';
+      const retryBtnClass = canOfferAll
+        ? 'px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 text-xs sm:text-sm font-bold'
+        : 'px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-extrabold';
+      return '<div class="md:col-span-2 bg-white rounded-2xl p-6 sm:p-7 text-center border ' + (isDelay ? 'border-amber-200' : 'border-slate-200') + ' space-y-3">' +
+        '<div class="text-base font-extrabold text-slate-900">' + titleMsg + '</div>' +
+        '<div class="text-xs sm:text-sm text-slate-600 leading-relaxed break-keep">' + subMsg + '</div>' +
+        '<div class="flex flex-wrap items-center justify-center gap-2 pt-1">' +
+          allBtn +
+          '<button type="button" onclick="loadPrices(true)" class="' + retryBtnClass + '">잠시 후 다시 조회하기</button>' +
+        '</div>' +
+      '</div>';
+    }
+
+    function setFinalSearchLoading(isLoading) {
+      const btn = document.getElementById('runFinalSearchBtn');
+      const idleEl = document.getElementById('runFinalSearchIdle');
+      const loadEl = document.getElementById('runFinalSearchLoading');
+      if (!btn || !idleEl || !loadEl) return;
+      btn.disabled = !!isLoading;
+      idleEl.classList.toggle('hidden', !!isLoading);
+      loadEl.classList.toggle('hidden', !isLoading);
+    }
+
     async function loadPrices(shouldScroll = false) {
       if (!state.item) return;
       syncSeoSummaryVisibility();
       const mySeq = ++priceReqSeq;
+      if (shouldScroll) setFinalSearchLoading(true);
       if (priceAbortCtrl) { try { priceAbortCtrl.abort(); } catch (e) {} }
       priceAbortCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
 
@@ -2618,11 +2680,17 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
           '<div class="text-sm text-slate-500">최초 조회 지역은 약 2~5초 걸리며, 이후부터는 0.1초 만에 바로 열립니다.</div>' +
         '</div>';
 
+      let timedOut = false;
+      const reqTimer = setTimeout(() => {
+        timedOut = true;
+        if (priceAbortCtrl) { try { priceAbortCtrl.abort(); } catch (e) {} }
+      }, 10000);
       try {
         let apiUrl = '/api/prices?sido=' + encodeURIComponent(state.sido) + '&item=' + encodeURIComponent(state.item);
         if (state.sggu && state.sggu !== 'ALL') apiUrl += '&sggu=' + encodeURIComponent(state.sggu);
         const fetchOpts = priceAbortCtrl ? { signal: priceAbortCtrl.signal } : {};
         const res = await fetch(apiUrl, fetchOpts);
+        clearTimeout(reqTimer);
         const data = await res.json();
         if (mySeq !== priceReqSeq) return;
         state.data = data;
@@ -2649,12 +2717,16 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
           scrollAndFlash('itemResultsContainer', 'statsCard');
         }
       } catch (e) {
-        if ((e && e.name === 'AbortError') || mySeq !== priceReqSeq) return;
-        listEl.innerHTML =
-          '<div class="md:col-span-2 bg-white rounded-2xl p-8 text-center border border-rose-200 space-y-3">' +
-            '<div class="text-base font-bold text-slate-800">데이터 조회 중 일시적인 오류가 발생했어요.</div>' +
-            '<button type="button" onclick="loadPrices()" class="px-5 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-bold">다시 시도하기</button>' +
-          '</div>';
+        clearTimeout(reqTimer);
+        if (mySeq !== priceReqSeq) return;
+        if (e && e.name === 'AbortError' && !timedOut) return;
+        listEl.innerHTML = buildDelayOrEmptyCardHtml(true);
+        if (shouldScroll) {
+          scrollAndFlash('hospitalList', 'hospitalList');
+        }
+      } finally {
+        clearTimeout(reqTimer);
+        if (mySeq === priceReqSeq) setFinalSearchLoading(false);
       }
     }
 
@@ -2758,14 +2830,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
 
       if (!filtered.length) {
         loadMoreWrap.classList.add('hidden');
-        const msg = d.apiError
-          ? '심평원 서버가 잠시 혼잡해 데이터를 못 가져왔어요 (' + d.apiError + ').'
-          : '이 지역·조건에 공개된 병원이 아직 없어요. 다른 시·도나 세부 항목을 선택해 보세요.';
-        listEl.innerHTML =
-          '<div class="md:col-span-2 bg-white rounded-2xl p-8 text-center border border-slate-200 space-y-3">' +
-            '<div class="text-base text-slate-700 leading-relaxed">' + msg + '</div>' +
-            '<button type="button" onclick="loadPrices()" class="px-5 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-bold">다시 불러오기</button>' +
-          '</div>';
+        listEl.innerHTML = buildDelayOrEmptyCardHtml(Boolean(d.apiError));
       } else {
         const visibleList = filtered.slice(0, state.visibleCount);
         const remaining = filtered.length - visibleList.length;
@@ -3542,7 +3607,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
 </html>`;
 }
 
-const CACHE_VERSION = 'v5.4';
+const CACHE_VERSION = 'v5.7';
 
 function getEdgeCacheTtl(path) {
   if (path === '/sitemap.xml') return 21600;
@@ -3807,7 +3872,7 @@ export default {
                ORDER BY p.cur_amt ASC LIMIT 300`
             ).bind(...codes, sidoObj.cd, cleanSggu).all()).results || [];
             if (!rows.length) {
-              const liveRes = await fetchAndCachePricesOnDemand(env, sidoObj.cd, tab.defaultCode, cleanSggu, '');
+              const liveRes = await fetchAndCachePricesOnDemand(env, sidoObj.cd, tab.defaultCode, cleanSggu, '', true);
               source = liveRes.source;
               apiError = liveRes.error || '';
               rows = (await env.DB.prepare(
@@ -3824,7 +3889,7 @@ export default {
           } else {
             rows = await queryAllSido();
             if (!rows.length) {
-              const liveRes = await fetchAndCachePricesOnDemand(env, sidoObj.cd, tab.defaultCode, '', '');
+              const liveRes = await fetchAndCachePricesOnDemand(env, sidoObj.cd, tab.defaultCode, '', '', true);
               source = liveRes.source;
               apiError = liveRes.error || '';
               rows = await queryAllSido();
@@ -3920,7 +3985,7 @@ export default {
             ).bind(...codes, sidoObj.cd, cleanSggu).all()).results || [];
             if (!rows.length) {
               for (const repCode of codes.slice(0, 2)) {
-                const liveRes = await fetchAndCachePricesOnDemand(env, sidoObj.cd, repCode, cleanSggu, '');
+                const liveRes = await fetchAndCachePricesOnDemand(env, sidoObj.cd, repCode, cleanSggu, '', true);
                 source = liveRes.source;
                 apiError = liveRes.error || '';
               }
@@ -3935,7 +4000,7 @@ export default {
               rows = await queryGrpSido();
               if (!rows.length) {
                 for (const repCode of codes.slice(0, 2)) {
-                  const liveRes = await fetchAndCachePricesOnDemand(env, sidoObj.cd, repCode, '', '');
+                  const liveRes = await fetchAndCachePricesOnDemand(env, sidoObj.cd, repCode, '', '', true);
                   source = liveRes.source;
                   apiError = liveRes.error || '';
                 }
@@ -3947,7 +4012,7 @@ export default {
             rows = await queryGrpSido();
             if (!rows.length) {
               for (const repCode of codes.slice(0, 2)) {
-                const liveRes = await fetchAndCachePricesOnDemand(env, sidoObj.cd, repCode, '', '');
+                const liveRes = await fetchAndCachePricesOnDemand(env, sidoObj.cd, repCode, '', '', true);
                 source = liveRes.source;
                 apiError = liveRes.error || '';
               }
@@ -4003,7 +4068,7 @@ export default {
       let fallbackUsed = false;
 
       if (cleanSggu) {
-        const liveRes = await fetchAndCachePricesOnDemand(env, sidoObj.cd, itemCd, cleanSggu, '');
+        const liveRes = await fetchAndCachePricesOnDemand(env, sidoObj.cd, itemCd, cleanSggu, '', true);
         source = liveRes.source;
         apiError = liveRes.error || '';
       } else {
@@ -4013,7 +4078,7 @@ export default {
         ).bind(itemCd, sidoObj.cd).first();
 
         if (!existingCnt || (existingCnt.cnt || 0) === 0) {
-          const liveRes = await fetchAndCachePricesOnDemand(env, sidoObj.cd, itemCd, '', '');
+          const liveRes = await fetchAndCachePricesOnDemand(env, sidoObj.cd, itemCd, '', '', true);
           source = liveRes.source;
           apiError = liveRes.error || '';
         }
@@ -4037,7 +4102,7 @@ export default {
         if (!hospRes.results || hospRes.results.length === 0) {
           let sidoRes = await env.DB.prepare(sidoQuerySql).bind(itemCd, sidoObj.cd).all();
           if (!sidoRes.results || sidoRes.results.length === 0) {
-            const fbLive = await fetchAndCachePricesOnDemand(env, sidoObj.cd, itemCd, '', '');
+            const fbLive = await fetchAndCachePricesOnDemand(env, sidoObj.cd, itemCd, '', '', true);
             if (fbLive.fetched > 0) {
               sidoRes = await env.DB.prepare(sidoQuerySql).bind(itemCd, sidoObj.cd).all();
             }
