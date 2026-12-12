@@ -1089,6 +1089,42 @@ function renderGuideArticlePage(slug) {
         </div>
         <a href="${g.ctaHref}" class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-extrabold shrink-0 transition">${escapeHtml(g.ctaLabel)} →</a>
       </div>
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-slate-50 p-3.5 rounded-2xl border border-slate-200">
+        <div class="text-xs sm:text-sm font-bold text-slate-700">가족·지인에게 이 진료비 가이드 알려주기</div>
+        <button id="guideCopyLinkBtn" type="button"
+          class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-blue-50 border border-slate-300 hover:border-blue-300 text-slate-800 hover:text-blue-700 text-xs sm:text-sm font-extrabold shrink-0 transition">
+          🔗 링크 복사
+        </button>
+      </div>
+      <script>
+        (function(){
+          var btn = document.getElementById('guideCopyLinkBtn');
+          if (!btn) return;
+          btn.addEventListener('click', function(){
+            var txt = '[얼마케어 가이드] ' + ${JSON.stringify(g.title)} + '\\n👉 https://ulmacare.com/guides/${g.slug}';
+            function done(){
+              btn.textContent = '복사됨 ✓';
+              btn.classList.add('bg-blue-600','text-white','border-blue-600');
+              btn.classList.remove('bg-white','text-slate-800');
+              setTimeout(function(){
+                btn.textContent = '🔗 링크 복사';
+                btn.classList.remove('bg-blue-600','text-white','border-blue-600');
+                btn.classList.add('bg-white','text-slate-800');
+              }, 2000);
+            }
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(txt).then(done).catch(fallback);
+            } else { fallback(); }
+            function fallback(){
+              var ta = document.createElement('textarea');
+              ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+              document.body.appendChild(ta); ta.select();
+              try { document.execCommand('copy'); done(); } catch(e){}
+              document.body.removeChild(ta);
+            }
+          });
+        })();
+      </script>
     </article>
 
     <section class="bg-white rounded-2xl p-5 border border-slate-200 space-y-3">
@@ -1666,7 +1702,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
             <a id="hospDetailNaverLink" href="#" target="_blank" rel="noopener noreferrer"
               class="px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs sm:text-sm font-bold">N 지도후기</a>
             <button id="hospDetailShareBtn" type="button"
-              class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-blue-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-bold">공유</button>
+              class="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 text-xs sm:text-sm font-bold whitespace-nowrap transition">링크 복사</button>
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-2">
@@ -1715,10 +1751,10 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
               <span id="priceSpread" class="font-extrabold text-rose-600 tabular-nums whitespace-nowrap">-</span>
             </div>
           </div>
-          <button id="shareResultBtn" type="button" title="현재 조회 결과 공유"
-            class="h-8 sm:h-9 px-2.5 sm:px-3 rounded-xl bg-slate-100 hover:bg-blue-50 hover:text-blue-700 border border-slate-200 text-slate-800 text-xs sm:text-sm font-bold flex items-center gap-1 shrink-0 transition">
-            <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
-            <span>공유</span>
+          <button id="shareResultBtn" type="button" title="핵심 시세 요약과 링크 복사"
+            class="h-8 sm:h-9 px-2.5 sm:px-3 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 text-xs sm:text-sm font-extrabold flex items-center gap-1 shrink-0 whitespace-nowrap transition">
+            <i data-lucide="link-2" class="w-3.5 h-3.5"></i>
+            <span>링크 복사</span>
           </button>
         </div>
         <div class="pt-5">
@@ -2731,7 +2767,10 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
               '</div>' +
             '</div>' +
             '<div class="min-w-0">' +
-              '<button type="button" data-open-hosp="' + h.ykiho + '" data-hosp-nm="' + h.yadm_nm.replace(/"/g, '&quot;') + '" data-hosp-sido="' + (h.sido_cd || state.sido) + '" class="text-left group"><h3 class="text-[15px] sm:text-base font-extrabold text-slate-900 group-hover:text-blue-700 leading-snug break-words inline">' + dispName + '</h3><span class="ml-1.5 text-[11px] font-bold text-blue-600 align-middle">가격표 ›</span></button>' +
+              '<div class="flex items-start justify-between gap-2">' +
+                '<button type="button" data-open-hosp="' + h.ykiho + '" data-hosp-nm="' + h.yadm_nm.replace(/"/g, '&quot;') + '" data-hosp-sido="' + (h.sido_cd || state.sido) + '" class="text-left group min-w-0"><h3 class="text-[15px] sm:text-base font-extrabold text-slate-900 group-hover:text-blue-700 leading-snug break-words inline">' + dispName + '</h3><span class="ml-1.5 text-[11px] font-bold text-blue-600 align-middle whitespace-nowrap">가격표 ›</span></button>' +
+                '<button type="button" data-copy-hosp="' + h.ykiho + '" data-copy-nm="' + dispName.replace(/"/g, '&quot;') + '" data-copy-amt="' + h.cur_amt + '" data-copy-region="' + (h.sido_nm + ' ' + h.sggu_nm).replace(/"/g, '&quot;') + '" data-copy-diff="' + diffPct + '" class="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-blue-50 border border-slate-200 hover:border-blue-200 text-slate-600 hover:text-blue-700 text-[11px] font-bold shrink-0 whitespace-nowrap transition">링크 복사</button>' +
+              '</div>' +
               '<div class="text-xs text-slate-500 mt-0.5 truncate">' + h.sido_nm + ' ' + h.sggu_nm + (h.yadm_npay_nm ? ' · ' + h.yadm_npay_nm : '') + '</div>' +
             '</div>' +
             '<div class="grid grid-cols-3 gap-1.5 pt-1 border-t border-slate-100">' +
@@ -2773,6 +2812,26 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
             openHospitalDetail(btn.getAttribute('data-open-hosp'), btn.getAttribute('data-hosp-nm'), btn.getAttribute('data-hosp-sido'));
           });
         });
+        listEl.querySelectorAll('button[data-copy-hosp]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const ykiho = btn.getAttribute('data-copy-hosp');
+            const nm = btn.getAttribute('data-copy-nm') || '';
+            const amt = Number(btn.getAttribute('data-copy-amt') || 0);
+            const reg = btn.getAttribute('data-copy-region') || '';
+            const diff = Number(btn.getAttribute('data-copy-diff') || 0);
+            const itemTxt = getFriendlyItemTitle();
+            const shareUrl = window.location.origin + '/hospital/' + encodeURIComponent(ykiho);
+            const diffNote = diff <= -10 ? (' · 평균 대비 ' + Math.abs(diff) + '% 저렴') : '';
+            const copyText = '[얼마케어] ' + nm + ' · ' + itemTxt + ' ' + fmtWon(amt) + ' (' + reg + diffNote + ')\\n👉 ' + shareUrl;
+            const ok = await copyTextReliable(copyText);
+            if (ok) {
+              flashCopyButton(btn, '복사됨 ✓');
+              showToast('병원 가격 요약과 링크가 복사되었어요!');
+            } else {
+              showToast('주소창 링크를 복사해 공유해 주세요.');
+            }
+          });
+        });
         maybeShowPwaNudge();
       }
 
@@ -2787,26 +2846,82 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       if (window.lucide) window.lucide.createIcons();
     }
 
-    // Share current search result (includes sggu in URL when selected!)
+    async function copyTextReliable(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        try {
+          await navigator.clipboard.writeText(text);
+          return true;
+        } catch (e) {}
+      }
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.top = '-9999px';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        return !!ok;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function flashCopyButton(btn, doneLabel) {
+      if (!btn) return;
+      if (!btn.dataset.origHtml) btn.dataset.origHtml = btn.innerHTML;
+      btn.textContent = doneLabel || '복사됨 ✓';
+      btn.classList.add('!bg-blue-600', '!text-white', '!border-blue-600');
+      clearTimeout(btn._copyTimer);
+      btn._copyTimer = setTimeout(() => {
+        btn.innerHTML = btn.dataset.origHtml;
+        btn.classList.remove('!bg-blue-600', '!text-white', '!border-blue-600');
+        if (window.lucide) window.lucide.createIcons();
+      }, 2000);
+    }
+
+    function getFriendlyItemTitle() {
+      const d = state.data;
+      const tab = getActivePopularTab();
+      if (tab) {
+        if (state.item === 'ALL:' + tab.slug) return tab.label + ' 전체';
+        const qOpt = (tab.quickOptions || []).find((q) => q.code === state.item);
+        if (qOpt) return tab.label + ' (' + qOpt.label + ')';
+      }
+      return d?.item?.npay_kor_nm || '비급여 진료비';
+    }
+
+    // Share current search result: copy Kakao/Cafe-ready price summary + link
     document.getElementById('shareResultBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('shareResultBtn');
       const d = state.data;
       const shareUrl = window.location.origin + buildCleanStatePath();
       const regionTxt = state.sggu === 'ALL' ? (d?.sidoName || '서울') : ((d?.sidoName || '') + ' ' + state.sgguName);
-      const itemTxt = d?.item?.npay_kor_nm || '비급여 진료비';
-      const title = regionTxt + ' ' + itemTxt + ' 가격 비교 · 얼마케어';
-      const text = '심평원 공식 데이터로 확인한 ' + regionTxt + ' ' + itemTxt + ' 동네 최저가 비교';
-      if (navigator.share) {
-        try {
-          await navigator.share({ title, text, url: shareUrl });
-          return;
-        } catch (err) {
-          if (err && err.name === 'AbortError') return;
+      const itemTxt = getFriendlyItemTitle();
+      const rows = (d?.hospitals || []).filter((h) => h.cur_amt > 0);
+      let summaryLine = '[얼마케어] ' + regionTxt + ' ' + itemTxt + ' 동네 최저가 비교';
+      if (rows.length) {
+        const prices = rows.map((r) => r.cur_amt).sort((a, b) => a - b);
+        const minP = prices[0];
+        const avgP = Math.round(prices.reduce((a, b) => a + b, 0) / prices.length);
+        const qty = Math.max(1, Number(state.qty || 1));
+        const unit = d?.guide?.unit || '회';
+        const saveTotal = Math.max(0, (avgP - minP) * qty);
+        if (qty > 1) {
+          summaryLine = '[얼마케어] ' + regionTxt + ' ' + itemTxt + ' ' + qty + unit + ' 기준 최저 ' + fmtWon(minP * qty) + (saveTotal > 0 ? (' (평균 대비 ' + fmtWon(saveTotal) + ' 절약)') : '');
+        } else {
+          summaryLine = '[얼마케어] ' + regionTxt + ' ' + itemTxt + ' 최저 ' + fmtWon(minP) + ' (평균 ' + fmtWon(avgP) + (saveTotal > 0 ? (' · 최대 ' + fmtWon(saveTotal) + ' 절약') : '') + ')';
         }
       }
-      try {
-        await navigator.clipboard.writeText(shareUrl);
-        showToast('조회 결과 링크가 복사되었어요!');
-      } catch (e) {
+      const copyText = summaryLine + '\\n👉 ' + shareUrl;
+      const ok = await copyTextReliable(copyText);
+      if (ok) {
+        flashCopyButton(btn, '복사됨 ✓');
+        showToast('핵심 시세 요약과 링크가 복사되었어요! 카톡·카페에 바로 붙여넣으세요.');
+      } else {
         showToast('주소창 링크를 복사해 공유해 주세요.');
       }
     });
@@ -3285,14 +3400,19 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       document.getElementById('hospitalSearchResults').classList.remove('hidden');
     });
     document.getElementById('hospDetailShareBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('hospDetailShareBtn');
       const h = state.hospDetail?.hospital;
       if (!h) return;
       const shareUrl = window.location.origin + '/hospital/' + encodeURIComponent(h.ykiho);
-      const title = cleanHospitalName(h.yadm_nm) + ' 비급여 가격표 · 얼마케어';
-      if (navigator.share) {
-        try { await navigator.share({ title, url: shareUrl }); return; } catch (e) { if (e?.name === 'AbortError') return; }
+      const cnt = (state.hospDetail?.prices || []).length;
+      const copyText = '[얼마케어] ' + cleanHospitalName(h.yadm_nm) + ' 비급여 가격표 (' + cnt + '개 항목)\\n👉 ' + shareUrl;
+      const ok = await copyTextReliable(copyText);
+      if (ok) {
+        flashCopyButton(btn, '복사됨 ✓');
+        showToast('병원 가격표 링크가 복사되었어요!');
+      } else {
+        showToast('주소창 링크를 복사해 공유해 주세요.');
       }
-      try { await navigator.clipboard.writeText(shareUrl); showToast('병원 가격표 링크가 복사되었어요!'); } catch (e) {}
     });
 
     if (window.lucide) window.lucide.createIcons();
