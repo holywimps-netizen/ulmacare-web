@@ -194,16 +194,77 @@ function isParentHeaderCode(npayCd = '') {
 }
 
 function classifyDept(nm = '') {
+  if (['굴절교정', '렌즈', '시기능', '인공수정체', '백내장', '각막', '안구', '라식', '라섹', '시력', '안과', '녹내장', '망막', '사시', '눈물'].some((k) => nm.includes(k))) return 'eye';
   if (['치과', '임플란트', '크라운', '보철', '교정', '인레이', '온레이', '레진', '틀니', '치아'].some((k) => nm.includes(k))) return 'dental';
   if (['자기공명영상', 'MRI', '영상진단'].some((k) => nm.includes(k))) return 'mri';
   if (['예방접종', '인플루엔자', '독감', '대상포진', '백신', '폐렴구균', '파필로마', '간염', '수막구균', '로타', '일본뇌염', '유행성이하선염', '파상풍'].some((k) => nm.includes(k))) return 'vaccine';
   if (['상급병실', '1인실', '2인실', '3인실', '특실', '제증명', '진단서', '소견서', '확인서', '사본', '증명서'].some((k) => nm.includes(k))) return 'room_doc';
   if (['한방', '추나', '약침', '한약', '첩약', '경락', '맥진', '양도락', '어혈'].some((k) => nm.includes(k))) return 'oriental';
-  if (['시기능', '인공수정체', '백내장', '각막', '안구', '라식', '라섹', '시력', '안과', '녹내장', '망막', '사시', '눈물'].some((k) => nm.includes(k))) return 'eye';
   if (['보조생식', '여성생식', '임신', '분만', '자궁', '난소', '산과', '부인과', '태아', '양수', '유방'].some((k) => nm.includes(k))) return 'obgyn';
   if (['초음파', '내시경', '검체검사', '병리검사', '기능 검사', '기능검사', '교육상담', '수면', '진정', '생검', '천자'].some((k) => nm.includes(k))) return 'checkup';
   if (['도수치료', '이학요법', '체외충격파', '증식치료', '보장구', '근골', '관절', '척추', '인대', '연골', '뼈', '골이식', '신경차단', '통증', '재활', '물리치료', '견인', '보조기', '슬관절', '고관절'].some((k) => nm.includes(k))) return 'ortho';
   return 'surgery_etc';
+}
+
+function classifySubGroupServer(dept, nm = '') {
+  if (dept === 'mri') {
+    if (['뇌', '두경부', '안면', '부비동', '안와', '측두'].some((k) => nm.includes(k))) return '뇌 · 머리 · 얼굴 MRI';
+    if (['척추', '경추', '흉추', '요천추', '전척추'].some((k) => nm.includes(k))) return '척추 (목 · 허리 · 전척추) MRI';
+    if (['관절', '근골격', '슬관절', '견관절', '고관절', '수부', '족부', '팔', '다리'].some((k) => nm.includes(k))) return '관절 (무릎 · 어깨 · 손 · 발) MRI';
+    if (['흉부', '복부', '골반', '심장', '유방', '전립선'].some((k) => nm.includes(k))) return '흉부 · 복부 · 골반 MRI';
+    return '기타 MRI · 영상검사';
+  }
+  if (dept === 'dental') {
+    if (nm.includes('임플란트')) return '치과 임플란트';
+    if (['크라운', '보철', '틀니', '의치'].some((k) => nm.includes(k))) return '크라운 · 보철 · 틀니';
+    if (['교정', '보장구'].some((k) => nm.includes(k))) return '치아교정 · 장치';
+    if (['레진', '인레이', '온레이', '충치', '광중합'].some((k) => nm.includes(k))) return '충치 · 레진 · 인레이';
+    return '기타 치과 진료 · 검사';
+  }
+  if (dept === 'vaccine') {
+    if (['인플루엔자', '독감'].some((k) => nm.includes(k))) return '독감 (인플루엔자) 백신';
+    if (nm.includes('대상포진')) return '대상포진 백신';
+    if (['파필로마', '가다실', '서바릭스', '자궁경부'].some((k) => nm.includes(k))) return '자궁경부암 (HPV) 백신';
+    if (['폐렴', '간염', '수막구균', '파상풍', '로타'].some((k) => nm.includes(k))) return '폐렴 · 간염 · 수막구균 등';
+    return '기타 예방접종 · 검사';
+  }
+  if (dept === 'ortho') {
+    if (['도수치료', '체외충격파', '증식치료', '이학요법'].some((k) => nm.includes(k))) return '도수 · 체외충격파 · 증식치료';
+    if (nm.includes('치료재료')) return '관절 · 척추 치료재료';
+    return '기타 정형외과 · 통증 시술';
+  }
+  if (dept === 'checkup') {
+    if (nm.includes('진단초음파')) return '진단 초음파 (복부·갑상선·심장 등)';
+    if (nm.includes('초음파')) return '특수 · 유도 초음파';
+    if (nm.includes('기능 검사') || nm.includes('기능검사')) return '신경 · 근골 · 기능 검사';
+    if (['검체검사', '병리검사'].some((k) => nm.includes(k))) return '혈액 · 검체 · 유전자 검사';
+    if (nm.includes('교육상담')) return '질병 교육 · 상담료';
+    return '내시경 · 수면 · 기타 검사';
+  }
+  if (dept === 'eye') {
+    if (['인공수정체', '백내장', '다초점'].some((k) => nm.includes(k))) return '백내장 · 다초점 인공수정체';
+    if (['굴절교정', '렌즈', '라식', '라섹', '시력교정', '각막'].some((k) => nm.includes(k))) return '시력교정 · 드림렌즈 (라식·라섹)';
+    if (nm.includes('시기능') || nm.includes('검사')) return '안과 정밀 검사';
+    return '기타 안과 치료재료 · 시술';
+  }
+  if (dept === 'room_doc') {
+    if (['상급병실', '1인실', '2인실', '3인실', '특실'].some((k) => nm.includes(k))) return '상급병실료 (1인실 · 특실)';
+    return '진단서 · 소견서 · 제증명 서류';
+  }
+  if (dept === 'oriental') {
+    if (nm.includes('검사')) return '한방 검사료';
+    return '추나 · 약침 · 한방 시술';
+  }
+  if (dept === 'obgyn') {
+    if (nm.includes('보조생식')) return '난임 · 보조생식술';
+    if (nm.includes('초음파')) return '산부인과 · 유방 초음파';
+    if (nm.includes('인체조직')) return '인체조직 · 이식재';
+    return '여성 · 산과 시술 및 치료재료';
+  }
+  if (nm.includes('모발이식')) return '모발이식 (탈모)';
+  if (nm.includes('순환기') || nm.includes('신경') || nm.includes('피부')) return '혈관 · 신경 · 피부 시술';
+  if (nm.includes('치료재료')) return '수술용 치료재료';
+  return '기타 수술 · 주사 · 정신요법';
 }
 
 function classifyItem(npayKorNm = '') {
@@ -2202,7 +2263,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       }
       if (dept === 'eye') {
         if (['인공수정체', '백내장', '다초점'].some((k) => nm.includes(k))) return '백내장 · 다초점 인공수정체';
-        if (['라식', '라섹', '시력교정', '각막'].some((k) => nm.includes(k))) return '시력교정 (라식 · 라섹)';
+        if (['굴절교정', '렌즈', '라식', '라섹', '시력교정', '각막'].some((k) => nm.includes(k))) return '시력교정 · 드림렌즈 (라식·라섹)';
         if (nm.includes('시기능') || nm.includes('검사')) return '안과 정밀 검사';
         return '기타 안과 치료재료 · 시술';
       }
@@ -2283,7 +2344,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
 
       // Step 1: 10 Major Departments
       if (deptModalState.step === 1 || !deptDef) {
-        bc.innerHTML = '<span class="text-blue-700">1단계: 진료과(대분류) 선택</span> <span>›</span> <span>2단계: 중분류</span> <span>›</span> <span>3단계: 세부 진료</span>';
+        bc.innerHTML = '<span class="text-blue-700">1단계: 진료과(대분류) 선택</span> <span>›</span> <span>2단계: 세부 진료 선택</span>';
         body.innerHTML = '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">' +
           DEPT_LIST.map((d) => {
             const cnt = items.filter((it) => it.dept === d.id).length;
@@ -2293,7 +2354,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
               (isCur ? 'bg-blue-50/70 border-blue-400' : 'bg-white border-slate-200 hover:border-blue-400 hover:bg-blue-50/40') + '">' +
               '<div class="min-w-0">' +
                 '<div class="text-sm sm:text-base font-extrabold text-slate-900">' + d.label + '</div>' +
-                '<div class="text-xs text-slate-500 mt-0.5">' + cnt + '개 비급여 항목</div>' +
+                '<div class="text-xs text-slate-500 mt-0.5">' + cnt + '개 항목 통합 비교</div>' +
               '</div>' +
               '<span class="text-sm font-bold text-blue-600 shrink-0">›</span>' +
             '</button>';
@@ -2311,91 +2372,60 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
 
       const deptItems = items.filter((it) => it.dept === deptDef.id);
 
-      // Step 2: Sub-groups inside selected department
-      if (deptModalState.step === 2) {
-        bc.innerHTML =
-          '<button type="button" id="bcToStep1" class="hover:text-blue-700 underline">진료과 전체</button>' +
-          '<span>›</span><span class="text-blue-700">' + deptDef.label + ' (중분류 선택)</span>';
-        const groupMap = {};
-        deptItems.forEach((it) => {
-          const g = classifySubGroup(deptDef.id, it.npay_kor_nm);
-          if (!groupMap[g]) groupMap[g] = [];
-          groupMap[g].push(it);
-        });
-        const groups = Object.entries(groupMap).sort((a, b) => b[1].length - a[1].length);
-
-        body.innerHTML =
-          '<div class="flex items-center justify-between gap-2 pb-1">' +
-            '<button type="button" id="deptBackTo1Btn" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700">← 진료과 다시 고르기</button>' +
-            '<button type="button" id="deptShowAllBtn" class="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-xs font-bold text-blue-700 border border-blue-200">전체 ' + deptItems.length + '개 바로 보기</button>' +
-          '</div>' +
-          '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">' +
-          groups.map(([gName, gList]) =>
-            '<button type="button" data-modal-sub="' + gName.replace(/"/g, '&quot;') + '" ' +
-            'class="text-left p-3.5 rounded-2xl bg-white hover:bg-blue-50/50 border border-slate-200 hover:border-blue-400 flex items-center justify-between gap-2 transition">' +
-              '<div class="min-w-0">' +
-                '<div class="text-sm sm:text-base font-extrabold text-slate-900">' + gName + '</div>' +
-                '<div class="text-xs text-slate-500 mt-0.5">' + gList.length + '개 세부 항목</div>' +
-              '</div>' +
-              '<span class="text-sm font-bold text-blue-600 shrink-0">›</span>' +
-            '</button>'
-          ).join('') + '</div>';
-
-        const back1 = () => { deptModalState.step = 1; deptModalState.subGroup = ''; renderDeptModal(); };
-        document.getElementById('bcToStep1')?.addEventListener('click', back1);
-        document.getElementById('deptBackTo1Btn')?.addEventListener('click', back1);
-        document.getElementById('deptShowAllBtn')?.addEventListener('click', () => {
-          deptModalState.step = 3;
-          deptModalState.subGroup = '__ALL__';
-          renderDeptModal();
-        });
-        body.querySelectorAll('button[data-modal-sub]').forEach((b) => {
-          b.addEventListener('click', () => {
-            deptModalState.subGroup = b.getAttribute('data-modal-sub');
-            deptModalState.step = 3;
-            renderDeptModal();
-          });
-        });
-        return;
-      }
-
-      // Step 3: Specific Leaf Items
-      const isAll = deptModalState.subGroup === '__ALL__';
-      const subLabel = isAll ? '전체 항목' : deptModalState.subGroup;
-      const leafList = (isAll ? deptItems : deptItems.filter((it) => classifySubGroup(deptDef.id, it.npay_kor_nm) === deptModalState.subGroup))
-        .slice()
-        .sort((a, b) => formatReadableItemName(a.npay_kor_nm).localeCompare(formatReadableItemName(b.npay_kor_nm), 'ko'));
-
+      // Step 2 (Final Step): Sub-groups inside selected department -> picking selects the entire group!
       bc.innerHTML =
-        '<button type="button" id="bcToStep1" class="hover:text-blue-700 underline">진료과</button>' +
-        '<span>›</span><button type="button" id="bcToStep2" class="hover:text-blue-700 underline">' + deptDef.label + '</button>' +
-        '<span>›</span><span class="text-blue-700">' + subLabel + ' (' + leafList.length + ')</span>';
+        '<button type="button" id="bcToStep1" class="hover:text-blue-700 underline">진료과 전체</button>' +
+        '<span>›</span><span class="text-blue-700">' + deptDef.label + ' (세부 진료 선택)</span>';
+      const groupMap = {};
+      deptItems.forEach((it) => {
+        const g = classifySubGroup(deptDef.id, it.npay_kor_nm);
+        if (!groupMap[g]) groupMap[g] = [];
+        groupMap[g].push(it);
+      });
+      const groups = Object.entries(groupMap).sort((a, b) => b[1].length - a[1].length);
 
       body.innerHTML =
-        '<div class="flex items-center justify-between gap-2 pb-1">' +
-          '<button type="button" id="deptBackTo2Btn" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700">← 중분류로 돌아가기</button>' +
-          '<span class="text-xs text-slate-500">항목을 누르면 바로 가격이 조회됩니다</span>' +
+        '<div class="flex flex-wrap items-center justify-between gap-2 pb-1">' +
+          '<button type="button" id="deptBackTo1Btn" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700">← 진료과 다시 고르기</button>' +
+          '<button type="button" id="deptSelectAllBtn" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-xs font-extrabold text-white shadow-sm">이 진료과 전체 선택 (' + deptItems.length + '개 통합)</button>' +
         '</div>' +
-        '<div class="space-y-1.5">' +
-        leafList.map((it) => {
-          const active = state.item === it.npay_cd;
-          return '<button type="button" data-modal-pick="' + it.npay_cd + '" data-modal-nm="' + it.npay_kor_nm.replace(/"/g, '&quot;') + '" ' +
-            'class="w-full text-left px-4 py-3 rounded-xl border flex items-center justify-between gap-2 transition ' +
-            (active ? 'bg-blue-50 border-blue-500 text-blue-900' : 'bg-white hover:bg-blue-50/50 border-slate-200 hover:border-blue-400 text-slate-900') + '">' +
-            '<span class="text-sm font-bold break-words">' + (active ? '✓ ' : '') + formatReadableItemName(it.npay_kor_nm) + '</span>' +
-            '<span class="text-xs font-bold text-blue-600 shrink-0">조회 ›</span>' +
-          '</button>';
+        '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">' +
+        groups.map(([gName, gList]) => {
+          const grpKey = 'GRP:' + deptDef.id + '|' + gName;
+          const active = state.item === grpKey;
+          return '<button type="button" data-modal-sub="' + gName.replace(/"/g, '&quot;') + '" ' +
+            'class="text-left p-3.5 rounded-2xl border flex items-center justify-between gap-2 transition ' +
+            (active ? 'bg-blue-50 border-blue-500 ring-1 ring-blue-500/30' : 'bg-white hover:bg-blue-50/50 border-slate-200 hover:border-blue-400') + '">' +
+              '<div class="min-w-0">' +
+                '<div class="text-sm sm:text-base font-extrabold text-slate-900">' + (active ? '✓ ' : '') + gName + '</div>' +
+                '<div class="text-xs text-slate-500 mt-0.5">관련 ' + gList.length + '개 항목 통합 비교</div>' +
+              '</div>' +
+              '<span class="text-xs font-extrabold text-blue-600 shrink-0">선택 ›</span>' +
+            '</button>';
         }).join('') + '</div>';
 
-      document.getElementById('bcToStep1')?.addEventListener('click', () => { deptModalState.step = 1; renderDeptModal(); });
-      const back2 = () => { deptModalState.step = 2; renderDeptModal(); };
-      document.getElementById('bcToStep2')?.addEventListener('click', back2);
-      document.getElementById('deptBackTo2Btn')?.addEventListener('click', back2);
-      body.querySelectorAll('button[data-modal-pick]').forEach((b) => {
-        b.addEventListener('click', () => {
-          closeDeptModal();
-          applySelectedItem(b.getAttribute('data-modal-pick'), b.getAttribute('data-modal-nm'));
-        });
+      const pickDeptGroup = (subName) => {
+        state.userInteracted = true;
+        state.pendingSubSelect = false;
+        state.activeDept = deptDef.id;
+        state.activeCatSlug = '';
+        state.item = 'GRP:' + deptDef.id + '|' + subName;
+        state.compareIds = [];
+        state.visibleCount = PAGE_SIZE;
+        itemInput.value = '';
+        syncClearBtn();
+        closeDeptModal();
+        renderPopularChips();
+        renderQuickOptions();
+        markSearchDirty();
+      };
+
+      const back1 = () => { deptModalState.step = 1; deptModalState.subGroup = ''; renderDeptModal(); };
+      document.getElementById('bcToStep1')?.addEventListener('click', back1);
+      document.getElementById('deptBackTo1Btn')?.addEventListener('click', back1);
+      document.getElementById('deptSelectAllBtn')?.addEventListener('click', () => pickDeptGroup('ALL'));
+      body.querySelectorAll('button[data-modal-sub]').forEach((b) => {
+        b.addEventListener('click', () => pickDeptGroup(b.getAttribute('data-modal-sub')));
       });
     }
 
@@ -2522,8 +2552,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
           (active ? 'bg-blue-100 text-blue-800 border-blue-500 ring-1 ring-blue-500/30' : 'bg-white text-slate-700 border-slate-300 hover:border-blue-300 hover:text-blue-700') + '">' +
           (active ? '✓ ' : '') + opt.label + '</button>';
       }).join('');
-      const moreHtml = '<button type="button" id="quickMoreBtn" class="px-2.5 py-1 rounded-lg text-xs font-bold border border-dashed border-blue-300 bg-white text-blue-700 shrink-0 hover:bg-blue-50 transition">+ 다른 세부항목</button>';
-      listEl.innerHTML = allBtnHtml + optsHtml + moreHtml;
+      listEl.innerHTML = allBtnHtml + optsHtml;
 
       listEl.querySelectorAll('button[data-opt-code]').forEach((b) => {
         b.addEventListener('click', () => {
@@ -2539,10 +2568,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
           markSearchDirty();
         });
       });
-      const moreBtn = document.getElementById('quickMoreBtn');
-      if (moreBtn) {
-        moreBtn.addEventListener('click', () => openDeptModal(state.activeDept || ''));
-      }
+
     }
 
     function renderDeptSelect() {}
@@ -2926,6 +2952,15 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
 
     function getFriendlyItemTitle() {
       const d = state.data;
+      if (state.item && state.item.startsWith('GRP:')) {
+        const raw = state.item.slice(4);
+        const sep = raw.indexOf('|');
+        const deptId = sep >= 0 ? raw.slice(0, sep) : raw;
+        const subName = sep >= 0 ? raw.slice(sep + 1) : 'ALL';
+        const deptObj = DEPT_LIST.find((x) => x.id === deptId);
+        if (subName === 'ALL') return (deptObj ? deptObj.label.replace(/^[^가-힣a-zA-Z]+/, '').trim() : '선택 진료과') + ' 전체';
+        return subName;
+      }
       const tab = POPULAR_TABS.find((t) =>
         state.item === 'ALL:' + t.slug ||
         (t.quickOptions || []).some((q) => q.code === state.item)
@@ -3573,7 +3608,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
 </html>`;
 }
 
-const CACHE_VERSION = 'v5.0';
+const CACHE_VERSION = 'v5.1';
 
 function getEdgeCacheTtl(path) {
   if (path === '/sitemap.xml') return 21600;
@@ -3899,6 +3934,134 @@ export default {
             hospitals: tagged,
           }, 200, source === 'error' ? 0 : 300, 21600, source === 'error' || tagged.length === 0);
         }
+      }
+
+      // 2단계 중분류/진료과 통합 조회 (GRP:<dept>|<subGroup> 또는 GRP:<dept>|ALL)
+      if (itemCd.startsWith('GRP:')) {
+        const raw = itemCd.slice(4);
+        const sep = raw.indexOf('|');
+        const deptId = sep >= 0 ? raw.slice(0, sep) : raw;
+        const subName = sep >= 0 ? raw.slice(sep + 1) : 'ALL';
+        const deptObj = DEPT_LIST.find((x) => x.id === deptId);
+        const allItemsRes = await env.DB.prepare('SELECT npay_cd, npay_kor_nm FROM items ORDER BY is_popular DESC, npay_cd ASC').all();
+        const matchedItems = (allItemsRes.results || []).filter((it) => {
+          if (isParentHeaderCode(it.npay_cd)) return false;
+          const d = classifyDept(it.npay_kor_nm);
+          if (d !== deptId) return false;
+          if (subName === 'ALL') return true;
+          return classifySubGroupServer(deptId, it.npay_kor_nm) === subName;
+        });
+
+        const selected = matchedItems.slice(0, 80);
+        const codes = selected.map((x) => x.npay_cd);
+        const labelByCode = Object.fromEntries(
+          selected.map((x) => {
+            const parts = String(x.npay_kor_nm || '').split('/').map((s) => s.trim()).filter(Boolean);
+            const clean = parts.length > 1 ? parts[parts.length - 1] : (parts[0] || '');
+            return [x.npay_cd, clean.length > 20 ? clean.slice(0, 19) + '…' : clean];
+          })
+        );
+
+        let source = 'cache';
+        let apiError = '';
+        let fallbackUsed = false;
+        let rows = [];
+        let totalSidoCount = 0;
+
+        if (codes.length) {
+          const ph = codes.map(() => '?').join(',');
+          const queryGrpSido = async () => (await env.DB.prepare(
+            `SELECT h.ykiho, h.yadm_nm, h.cl_cd_nm, h.sido_cd, h.sido_nm, h.sggu_cd, h.sggu_nm, p.npay_cd, p.cur_amt, p.yadm_npay_nm
+             FROM prices p JOIN hospitals h ON p.ykiho = h.ykiho
+             WHERE p.npay_cd IN (${ph}) AND h.sido_cd = ? AND p.cur_amt > 0
+             ORDER BY p.cur_amt ASC LIMIT 400`
+          ).bind(...codes, sidoObj.cd).all()).results || [];
+
+          if (cleanSggu) {
+            rows = (await env.DB.prepare(
+              `SELECT h.ykiho, h.yadm_nm, h.cl_cd_nm, h.sido_cd, h.sido_nm, h.sggu_cd, h.sggu_nm, p.npay_cd, p.cur_amt, p.yadm_npay_nm
+               FROM prices p JOIN hospitals h ON p.ykiho = h.ykiho
+               WHERE p.npay_cd IN (${ph}) AND h.sido_cd = ? AND h.sggu_cd = ? AND p.cur_amt > 0
+               ORDER BY p.cur_amt ASC LIMIT 300`
+            ).bind(...codes, sidoObj.cd, cleanSggu).all()).results || [];
+            if (!rows.length) {
+              for (const repCode of codes.slice(0, 2)) {
+                const liveRes = await fetchAndCachePricesOnDemand(env, sidoObj.cd, repCode, cleanSggu, '');
+                source = liveRes.source;
+                apiError = liveRes.error || '';
+              }
+              rows = (await env.DB.prepare(
+                `SELECT h.ykiho, h.yadm_nm, h.cl_cd_nm, h.sido_cd, h.sido_nm, h.sggu_cd, h.sggu_nm, p.npay_cd, p.cur_amt, p.yadm_npay_nm
+                 FROM prices p JOIN hospitals h ON p.ykiho = h.ykiho
+                 WHERE p.npay_cd IN (${ph}) AND h.sido_cd = ? AND h.sggu_cd = ? AND p.cur_amt > 0
+                 ORDER BY p.cur_amt ASC LIMIT 300`
+              ).bind(...codes, sidoObj.cd, cleanSggu).all()).results || [];
+            }
+            if (!rows.length) {
+              rows = await queryGrpSido();
+              if (!rows.length) {
+                for (const repCode of codes.slice(0, 2)) {
+                  const liveRes = await fetchAndCachePricesOnDemand(env, sidoObj.cd, repCode, '', '');
+                  source = liveRes.source;
+                  apiError = liveRes.error || '';
+                }
+                rows = await queryGrpSido();
+              }
+              if (rows.length) fallbackUsed = true;
+            }
+          } else {
+            rows = await queryGrpSido();
+            if (!rows.length) {
+              for (const repCode of codes.slice(0, 2)) {
+                const liveRes = await fetchAndCachePricesOnDemand(env, sidoObj.cd, repCode, '', '');
+                source = liveRes.source;
+                apiError = liveRes.error || '';
+              }
+              rows = await queryGrpSido();
+            }
+          }
+
+          const totalSidoRow = await env.DB.prepare(
+            `SELECT COUNT(*) AS cnt FROM prices p JOIN hospitals h ON p.ykiho = h.ykiho
+             WHERE p.npay_cd IN (${ph}) AND h.sido_cd = ? AND p.cur_amt > 0`
+          ).bind(...codes, sidoObj.cd).first();
+          totalSidoCount = totalSidoRow?.cnt || rows.length;
+        }
+
+        const sgguRows = await env.DB.prepare(
+          `SELECT DISTINCT sggu_cd AS cd, sggu_nm AS nm
+           FROM hospitals
+           WHERE sido_cd = ? AND sggu_cd != '' AND sggu_cd != '000000' AND sggu_nm != '' AND sggu_nm != '전체'
+           ORDER BY sggu_nm ASC`
+        ).bind(sidoObj.cd).all();
+
+        const tagged = rows.map((r) => ({ ...r, item_short_label: labelByCode[r.npay_cd] || '' }));
+        const grpTitle = subName === 'ALL'
+          ? `${deptObj ? deptObj.label.replace(/^[^가-힣a-zA-Z]+/, '').trim() : '선택 진료과'} 전체 (${matchedItems.length}개 항목 통합)`
+          : `${subName} (${matchedItems.length}개 항목 통합)`;
+        const synthItem = {
+          npay_cd: itemCd,
+          item_slug: deptId,
+          npay_kor_nm: grpTitle,
+          ai_summary: `${subName === 'ALL' ? '선택하신 진료과' : subName}에 속한 심평원 공식 비급여 항목을 한데 모아 동네 최저가를 쉽게 비교할 수 있게 정리했어요.`,
+          ai_tip: '병원마다 사용하는 재료·장비·세부 항목이 다르므로 각 카드의 파란 태그와 가격표를 함께 확인해 보세요.',
+          unit: '회',
+          default_qty: 1,
+        };
+        return jsonRes({
+          source,
+          apiError,
+          fallbackUsed,
+          isGroupAll: true,
+          sidoCd: sidoObj.cd,
+          sidoName: sidoObj.nm,
+          sgguCd: cleanSggu || 'ALL',
+          totalSidoCount,
+          sgguList: sgguRows.results || [],
+          item: synthItem,
+          guide: getGuideForItem(synthItem),
+          hospitals: tagged,
+        }, 200, source === 'error' ? 0 : 300, 21600, source === 'error' || tagged.length === 0);
       }
 
       let source = 'cache';
