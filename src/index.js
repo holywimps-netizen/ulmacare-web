@@ -1606,6 +1606,12 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
     }
     .result-flash { animation: ulmaFlash 0.85s ease-out; }
     .result-fade { animation: ulmaFade 0.28s ease-out; }
+    @keyframes ulmaPartPop {
+      0% { transform: scale(0.9); filter: brightness(1.15); }
+      55% { transform: scale(1.09); }
+      100% { transform: scale(1); filter: brightness(1); }
+    }
+    .cta-part-hl { animation: ulmaPartPop 0.34s ease-out; }
     /* v6.1 Eye-Comfort Soft Paper Tone (reduces OLED/LCD glare while preserving clarity) */
     body .bg-white { background-color: #F7F9FB !important; }
     body .bg-slate-50 { background-color: #EFF3F7 !important; }
@@ -1792,7 +1798,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
                 <span>조회하기</span>
               </span>
               <span class="text-blue-200/70 shrink-0">|</span>
-              <span id="runFinalSearchLabel" class="text-xs sm:text-sm font-semibold text-sky-100 truncate min-w-0">서울 전체 · 병원 비교</span>
+              <span id="runFinalSearchLabel" class="text-xs sm:text-sm font-semibold text-sky-100 flex flex-wrap items-center justify-center gap-x-1 gap-y-0.5 leading-snug min-w-0">서울 전체 · 병원 비교</span>
             </span>
             <span id="runFinalSearchLoading" class="hidden inline-flex items-center justify-center gap-2 text-[15px] sm:text-base font-extrabold whitespace-nowrap">
               <span class="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
@@ -2454,7 +2460,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
         closeDeptModal();
         renderPopularChips();
         renderQuickOptions();
-        markSearchDirty();
+        markSearchDirty('sub');
       };
 
       const back1 = () => { deptModalState.step = 1; deptModalState.subGroup = ''; renderDeptModal(); };
@@ -2534,7 +2540,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
           state.item = 'ALL:' + slug;
           renderPopularChips();
           renderQuickOptions(true);
-          markSearchDirty();
+          markSearchDirty('cat');
         });
       });
       const toggleBtn = document.getElementById('toggleDeptPickerBtn');
@@ -2598,7 +2604,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
           state.visibleCount = PAGE_SIZE;
           renderQuickOptions(false);
           renderItemSelect(false);
-          markSearchDirty();
+          markSearchDirty('sub');
         });
       });
 
@@ -3210,17 +3216,62 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       return [...exact, ...syn].slice(0, 15);
     }
 
+    function getFinalSearchParts() {
+      const sidoSel = document.getElementById('sidoSelect');
+      const sidoNm = (sidoSel && sidoSel.options[sidoSel.selectedIndex]) ? sidoSel.options[sidoSel.selectedIndex].textContent : '서울';
+      const sgguNm = (state.sggu && state.sggu !== 'ALL' && state.sgguName) ? state.sgguName : '전체';
+      let catNm = '';
+      let subNm = '';
+      if (state.item && state.item.startsWith('GRP:')) {
+        const raw = state.item.slice(4);
+        const sep = raw.indexOf('|');
+        const deptId = sep >= 0 ? raw.slice(0, sep) : raw;
+        const subRaw = sep >= 0 ? raw.slice(sep + 1) : 'ALL';
+        const deptObj = DEPT_LIST.find((x) => x.id === deptId);
+        catNm = deptObj ? deptObj.label.replace(/^[^가-힣a-zA-Z]+/, '').trim() : '선택 진료과';
+        subNm = subRaw === 'ALL' ? '전체 보기' : subRaw;
+      } else {
+        const tab = POPULAR_TABS.find((t) =>
+          state.item === 'ALL:' + t.slug ||
+          (t.quickOptions || []).some((q) => q.code === state.item)
+        );
+        if (tab) {
+          catNm = tab.label;
+          if (state.item === 'ALL:' + tab.slug) {
+            subNm = '전체 보기';
+          } else {
+            const qOpt = (tab.quickOptions || []).find((q) => q.code === state.item);
+            subNm = qOpt ? qOpt.label : '';
+          }
+        } else {
+          catNm = getFriendlyItemTitle();
+        }
+      }
+      return { sidoNm, sgguNm, catNm, subNm };
+    }
+
     function updateFinalSearchButton() {
       const lbl = document.getElementById('runFinalSearchLabel');
       const btn = document.getElementById('runFinalSearchBtn');
       const hint = document.getElementById('searchDirtyHint');
       const resBox = document.getElementById('itemResultsContainer');
       if (!lbl || !btn) return;
-      const sidoSel = document.getElementById('sidoSelect');
-      const sidoNm = (sidoSel && sidoSel.options[sidoSel.selectedIndex]) ? sidoSel.options[sidoSel.selectedIndex].textContent : '서울';
-      const regionTxt = (state.sggu && state.sggu !== 'ALL' && state.sgguName) ? (sidoNm + ' ' + state.sgguName) : (sidoNm + ' 전체');
-      const itemTxt = getFriendlyItemTitle();
-      lbl.textContent = regionTxt + ' · ' + itemTxt;
+      const parts = getFinalSearchParts();
+      const hlPart = state.searchDirty ? (state.lastChangedPart || null) : null;
+      const escPart = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const renderSeg = (txt, isHl) => {
+        if (!txt) return '';
+        if (isHl) {
+          return '<span class="cta-part-hl inline-block bg-rose-500 text-white font-extrabold px-1.5 py-0.5 rounded-md shadow-sm">' + escPart(txt) + '</span>';
+        }
+        return '<span>' + escPart(txt) + '</span>';
+      };
+      lbl.innerHTML =
+        renderSeg(parts.sidoNm, hlPart === 'sido') +
+        renderSeg(parts.sgguNm, hlPart === 'sggu') +
+        '<span class="opacity-60">·</span>' +
+        renderSeg(parts.catNm, hlPart === 'cat') +
+        (parts.subNm ? renderSeg(parts.subNm, hlPart === 'sub') : '');
       if (state.searchDirty) {
         btn.classList.add('ring-4', 'ring-blue-500/30', 'shadow-lg');
         if (hint) hint.classList.remove('hidden');
@@ -3232,14 +3283,16 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       }
     }
 
-    function markSearchDirty() {
+    function markSearchDirty(changedPart) {
       state.searchDirty = true;
+      if (changedPart) state.lastChangedPart = changedPart;
       updateFinalSearchButton();
     }
 
     function executeFinalSearch() {
       state.userInteracted = true;
       state.searchDirty = false;
+      state.lastChangedPart = null;
       state.visibleCount = PAGE_SIZE;
       updateFinalSearchButton();
       loadPrices(true);
@@ -3281,7 +3334,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
         updateFinalSearchButton();
         loadPrices(true);
       } else {
-        markSearchDirty();
+        markSearchDirty('cat');
       }
     }
 
@@ -3333,7 +3386,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       state.sggu = 'ALL';
       state.sgguName = '';
       state.visibleCount = PAGE_SIZE;
-      markSearchDirty();
+      markSearchDirty('sido');
       fetchSgguListSilently(state.sido);
     });
     document.getElementById('sgguSelect').addEventListener('change', (e) => {
@@ -3342,7 +3395,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       const opt = e.target.options[e.target.selectedIndex];
       state.sgguName = state.sggu === 'ALL' ? '' : (opt ? opt.textContent : '');
       state.visibleCount = PAGE_SIZE;
-      markSearchDirty();
+      markSearchDirty('sggu');
     });
     document.getElementById('loadMoreBtn').addEventListener('click', () => {
       state.visibleCount += PAGE_SIZE;
@@ -3727,7 +3780,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
 </html>`;
 }
 
-const CACHE_VERSION = 'v6.1';
+const CACHE_VERSION = 'v6.2';
 
 function getEdgeCacheTtl(path) {
   if (path === '/sitemap.xml') return 21600;
