@@ -176,18 +176,7 @@ const PREWARM_SIDOS = [
   '110000', '310000', '210000', '220000', '230000', '250000', '240000',
   '260000', '380000', '340000', '370000', '350000', '320000', '330000', '360000', '390000', '410000',
 ];
-// 대도시 동네 의원(clCd=31) · 치과의원(clCd=51) 우선 보강 대상
-const CLINIC_PREWARM_SIDOS = ['110000', '310000', '210000', '220000', '230000'];
-const CLINIC_PREWARM_TARGETS = [
-  { itemCd: 'MX1220000', clCd: '31' }, // 도수치료 - 의원
-  { itemCd: 'UB0010051', clCd: '51' }, // 임플란트 지르코니아 - 치과의원
-  { itemCd: 'UB0010012', clCd: '51' }, // 임플란트 PFM - 치과의원
-  { itemCd: '3Z5200303', clCd: '31' }, // 대상포진 싱그릭스 - 의원
-  { itemCd: '3Z5201118', clCd: '31' }, // 독감 스카이셀플루 - 의원
-  { itemCd: 'EB4410000', clCd: '31' }, // 복부 초음파 - 의원
-  { itemCd: 'HE1110000', clCd: '31' }, // 허리 MRI - 의원
-  { itemCd: 'SZ0840000', clCd: '31' }, // 체외충격파 - 의원
-];
+// 심평원 오픈API는 병원급 이상(상급종합·종합·병원·치과·한방·요양병원) 공개 대상
 
 function isParentHeaderCode(npayCd = '') {
   return /^1\d{3}/.test(String(npayCd).trim());
@@ -679,7 +668,7 @@ const MANIFEST_JSON = JSON.stringify({
   display: 'standalone',
   background_color: '#0F172A',
   theme_color: '#1D4ED8',
-  description: '심평원 공식 데이터 기반 전국 753개 비급여 진료비 동네 최저가 및 총치료비 비교 앱',
+  description: '심평원 공식 데이터 기반 전국 병원급 이상 753개 비급여 진료비 최저가 및 총치료비 비교 앱',
   icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }],
 });
 
@@ -817,7 +806,7 @@ const GUIDE_ARTICLES = [
     title: '도수치료 가격 차이 나는 이유와 10회 총치료비 아끼는 체크리스트 (2026)',
     summary: '같은 동네에서도 1회 5만 원부터 25만 원까지 벌어지는 도수치료, 시간·치료 구성·실손보험 기준을 미리 확인하면 수십만 원을 아낄 수 있습니다.',
     readMin: '3분 읽기',
-    ctaLabel: '우리 동네 도수치료 최저가 비교하기',
+    ctaLabel: '전국 병원 도수치료 비급여 최저가 비교하기',
     ctaHref: '/price/dosu',
     body: `
       <section class="space-y-2.5">
@@ -850,7 +839,7 @@ const GUIDE_ARTICLES = [
     title: '임플란트 지르코니아·PFM 가격 비교와 추가 비용(뼈이식) 체크법',
     summary: '임플란트는 보철물 재질과 뼈이식·맞춤 지대주 포함 여부에 따라 최종 견적이 크게 달라집니다. 만 65세 건강보험 혜택까지 한눈에 정리했습니다.',
     readMin: '4분 읽기',
-    ctaLabel: '우리 동네 임플란트 최저가 비교하기',
+    ctaLabel: '전국 치과·종합병원 임플란트 비급여 비교하기',
     ctaHref: '/price/implant',
     body: `
       <section class="space-y-2.5">
@@ -891,7 +880,7 @@ const GUIDE_ARTICLES = [
     title: 'MRI 검사비 병원마다 2배 차이 나는 이유와 건강보험 적용 조건',
     summary: '허리·목·무릎·뇌 MRI 검사비가 30만 원대부터 90만 원대까지 차이 나는 이유와, 급여(건강보험) 혜택을 받을 수 있는 조건을 정리했습니다.',
     readMin: '3분 읽기',
-    ctaLabel: '우리 동네 MRI 최저가 비교하기',
+    ctaLabel: '전국 병원 MRI 비급여 최저가 비교하기',
     ctaHref: '/price/mri',
     body: `
       <section class="space-y-2.5">
@@ -923,7 +912,7 @@ const GUIDE_ARTICLES = [
     title: '대상포진 백신 싱그릭스 vs 스카이조스터 가격·효과·횟수 완벽 비교',
     summary: '1회 접종 생백신과 2회 접종 사백신(싱그릭스)의 실제 총비용 차이와 보건소·지자체 무료 지원 확인 방법까지 알기 쉽게 정리했습니다.',
     readMin: '3분 읽기',
-    ctaLabel: '우리 동네 대상포진 백신 가격 비교하기',
+    ctaLabel: '전국 병원 대상포진 비급여 가격 비교하기',
     ctaHref: '/price/shingles',
     body: `
       <section class="space-y-2.5">
@@ -958,7 +947,7 @@ const GUIDE_ARTICLES = [
     title: '복부·갑상선·심장 초음파, 건강보험(급여) vs 비급여 기준과 절약 팁',
     summary: '똑같은 초음파 검사도 증상과 의사 소견에 따라 건강보험이 적용되거나 비급여로 청구됩니다. 불필요한 비용을 줄이는 핵심 기준을 정리했습니다.',
     readMin: '3분 읽기',
-    ctaLabel: '우리 동네 초음파 가격 비교하기',
+    ctaLabel: '전국 병원 초음파 비급여 가격 비교하기',
     ctaHref: '/price/ultrasound',
     body: `
       <section class="space-y-2.5">
@@ -1177,7 +1166,7 @@ function renderGuideArticlePage(slug) {
       ${g.body}
       <div class="pt-3 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-gradient-to-r from-blue-50 to-indigo-50 p-4 rounded-2xl border border-blue-100">
         <div>
-          <div class="text-sm font-extrabold text-blue-950">지금 바로 우리 동네 시세를 확인해 보세요</div>
+          <div class="text-sm font-extrabold text-blue-950">지금 바로 전국 병원 <strong class="text-orange-700 font-extrabold">비급여</strong> 시세를 확인해 보세요</div>
           <div class="text-xs text-slate-600 mt-0.5">심평원 공식 데이터 · 로그인 없이 10초 비교</div>
         </div>
         <a href="${g.ctaHref}" class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-extrabold shrink-0 transition">${escapeHtml(g.ctaLabel)} →</a>
@@ -1250,17 +1239,18 @@ function renderStaticPage(pageKey) {
       body: `
         <section class="space-y-2.5">
           <h2 class="text-lg font-extrabold text-slate-900">1. 얼마케어는 어떤 서비스인가요?</h2>
-          <p><strong>얼마케어(ulmacare.com)</strong>는 같은 치료·검사인데도 병원마다 수십만 원까지 차이가 나는 비급여 진료비를 누구나 10초 만에 비교할 수 있도록 만든 <strong>무료·비로그인 병원 진료비 판독기</strong>입니다.</p>
-          <p>도수치료, MRI, 임플란트, 대상포진·독감 예방접종, 초음파 등 자주 찾는 6대 항목부터 전국 753개 비급여 항목 전체와 병원별 비급여 가격표까지 의학 용어를 몰라도 쉽게 찾을 수 있습니다.</p>
+          <p><strong>얼마케어(ulmacare.com)</strong>는 같은 치료·검사인데도 병원마다 수십만 원까지 차이가 나는 <strong class="text-orange-700 font-extrabold">비급여</strong> 진료비를 누구나 10초 만에 비교할 수 있도록 만든 <strong>무료·비로그인 병원 <strong class="text-orange-700 font-extrabold">비급여</strong> 진료비 판독기</strong>입니다.</p>
+          <p>도수치료, MRI, 임플란트, 대상포진·독감 예방접종, 초음파 등 자주 찾는 6대 항목부터 전국 753개 <strong class="text-orange-700 font-extrabold">비급여</strong> 항목 전체와 병원별 가격표까지 의학 용어를 몰라도 쉽게 찾을 수 있습니다.</p>
         </section>
         <section class="space-y-2.5">
-          <h2 class="text-lg font-extrabold text-slate-900">2. 광고 없는 100% 중립 공식 데이터</h2>
-          <p>얼마케어는 특정 병원으로부터 광고비·협찬·순위 노출 비용을 일절 받지 않습니다. 모든 가격 정보는 <strong>건강보험심사평가원(심평원) 비급여 진료비 공개 공공데이터(공공저작물 제1유형)</strong>를 그대로 기반으로 하며, 지역 평균 대비 가격 수준을 가성비 신호등(🟢 저렴 / 🟡 평균 / 🔴 평균 초과)으로 투명하게 안내합니다.</p>
+          <h2 class="text-lg font-extrabold text-slate-900">2. 광고 없는 100% 중립 공식 데이터 및 제공 범위</h2>
+          <p>얼마케어는 특정 병원으로부터 광고비·협찬·순위 노출 비용을 일절 받지 않습니다. 모든 가격 정보는 <strong>건강보험심사평가원(심평원) <strong class="text-orange-700 font-extrabold">비급여</strong> 진료비 공개 공공데이터(공공저작물 제1유형)</strong>를 기반으로 하며, <strong>전국 상급종합병원·종합병원·병원·치과병원·한방병원·요양병원(병원급 이상)</strong>의 공식 신고 가격을 제공합니다.</p>
+          <p class="text-xs sm:text-sm text-slate-600">※ 동네 1차 의원(의원·치과의원·한의원)은 현재 심평원 공공 API 개방 범위에서 제외되어 있으며(<a href="https://www.hira.or.kr/re/diag/getNpayItemInfo.do" target="_blank" rel="noopener noreferrer" class="underline text-blue-700 font-bold">심평원 누리집 직접 조회 ↗</a>), 향후 정부 API가 의원급까지 확대되면 즉시 반영할 예정입니다.</p>
         </section>
         <section class="space-y-2.5">
           <h2 class="text-lg font-extrabold text-slate-900">3. 주요 기능</h2>
           <ul class="list-disc pl-5 space-y-1.5">
-            <li><strong>전국 17개 시·도 및 시·군·구별 최저가 비교</strong>: 우리 동네 의원·치과의원부터 종합병원까지 한눈에 비교</li>
+            <li><strong>전국 17개 시·도 및 시·군·구별 병원급 최저가 비교</strong>: 상급종합·종합·전문·치과·한방병원 <strong class="text-orange-700 font-extrabold">비급여</strong> 가격을 한눈에 비교</li>
             <li><strong>횟수·개수별 총치료비 자동 계산기</strong>: 도수치료 10회, 임플란트 2개 등 실제 총 지출액과 절약액 계산</li>
             <li><strong>병원명 직접 가격표 조회</strong>: 방문 예정인 특정 병원의 비급여 전체 가격표를 즉시 확인</li>
             <li><strong>로그인 없는 PWA 홈 화면 앱</strong>: 앱스토어 설치나 회원가입 없이 스마트폰 홈 화면에 추가해 바로 실행</li>
@@ -1450,7 +1440,7 @@ const SEO_FAQS = {
   flu: [
     { q: '독감 예방접종 3가·4가 백신과 국산·수입산 차이는?', a: '예방 범위와 제조사(SK바이오사이언스 스카이셀플루, GC녹십자 지씨플루, 사노피 박씨그리프 등)에 따라 병원별 접종가가 1만~2만 원가량 차이 날 수 있습니다.' },
     { q: '독감 무료접종 대상자는 누구인가요?', a: '생후 6개월~13세 어린이, 임신부, 만 65세 이상 어르신은 매년 가을 국가예방접종 지정 의료기관에서 무료로 독감 백신을 맞을 수 있습니다.' },
-    { q: '가족이 함께 맞을 때 비용을 아끼는 팁은?', a: '총치료비 계산기에서 가족 인원수(예: 3~4명)로 조절하면 우리 동네에서 가장 합리적인 의원급 병원을 쉽게 찾을 수 있습니다.' },
+    { q: '가족이 함께 맞을 때 비용을 아끼는 팁은?', a: '총치료비 계산기에서 가족 인원수(예: 3~4명)로 조절하면 지역 내 가장 합리적인 병원급 의료기관을 쉽게 비교할 수 있습니다.' },
   ],
   ultrasound: [
     { q: '초음파 검사는 언제 건강보험(급여)이 적용되나요?', a: '복부·갑상선·심장·유방 등에 질환이 의심되어 의사의 의학적 판단하에 시행하는 초음파는 건강보험이 적용될 수 있으며, 단순 건강검진 목적은 비급여로 청구됩니다.' },
@@ -1647,7 +1637,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
             <span class="font-extrabold text-[17px] sm:text-xl tracking-tight text-white whitespace-nowrap">얼마케어</span>
             <span class="hidden sm:inline-block text-xs font-bold px-2 py-0.5 rounded-md bg-white/15 text-sky-100 border border-white/25 shrink-0">ulmacare.com</span>
           </div>
-          <p class="text-[11px] sm:text-sm text-blue-100 leading-tight mt-0.5 whitespace-nowrap">병원 진료비 판독기</p>
+          <p class="text-[11px] sm:text-sm text-blue-100 leading-tight mt-0.5 whitespace-nowrap">병원 <strong class="text-amber-300 font-extrabold">비급여</strong> 진료비 판독기</p>
         </div>
       </a>
       <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
@@ -1678,22 +1668,22 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
         <span class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs sm:text-sm font-semibold text-sky-200">
           <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-          <span>심평원 공식 데이터 · 광고 없는 100% 중립 비교</span>
+          <span>심평원 공식 · 전국 병원급 이상 100% 중립 비교</span>
         </span>
         <span id="liveProofBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-[11px] sm:text-sm font-bold text-emerald-300">
-          심평원 공식 · 전체 항목 불러오는 중...
+          전국 병원급 이상 · 비급여 항목 불러오는 중...
         </span>
       </div>
 
       <div class="space-y-1 sm:space-y-2">
         <h1 class="text-[19px] sm:text-[28px] font-extrabold tracking-tight leading-[1.35] text-white break-keep">
-          <span class="block">같은 치료인데 우리 동네 병원은 <span class="text-sky-300">얼마</span>일까?</span>
+          <span class="block">같은 치료인데 병원마다 왜 <span class="text-sky-300">수십만 원</span> 차이일까?</span>
           <span class="block mt-0.5">
-            <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-300 to-emerald-300">수십만 원 아끼는 진료비 케어</span>, 10초 만에 확인하세요
+            <span class="text-amber-300 font-black underline decoration-amber-400/80 decoration-2 underline-offset-4">비급여</span> <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-300 to-emerald-300">진료비 비교</span>, 10초 만에 확인하세요
           </span>
         </h1>
         <p class="text-xs sm:text-[15px] text-slate-200 leading-relaxed max-w-3xl break-keep">
-          전국 17개 시·도 <strong class="text-white">753개 비급여 항목</strong>을 의학 용어 몰라도 진료과별로 바로 비교하세요.
+          전국 17개 시·도 종합·전문·치과·한방병원(병원급 이상) <strong class="text-amber-300 font-extrabold">753개 비급여 항목</strong>을 의학 용어 몰라도 바로 비교하세요.
         </p>
       </div>
 
@@ -2107,8 +2097,9 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
             <li><strong>건강보험(급여) 적용 여부 확인:</strong> 초음파·추나요법 등은 증상이나 횟수 조건에 따라 건강보험이 적용될 수 있습니다.</li>
           </ul>
         </div>
-        <div class="p-3.5 rounded-xl bg-blue-50 border border-blue-100 text-sm text-blue-900">
-          <strong>100% 중립 공식 데이터:</strong> 얼마케어는 병원 광고·협찬을 받지 않으며, 건강보험심사평가원(심평원)에 공식 신고된 전국 753개 비급여 진료비 데이터를 실시간으로 보여줍니다.
+        <div class="p-3.5 rounded-xl bg-blue-50 border border-blue-100 text-sm text-blue-900 space-y-1">
+          <div><strong>100% 중립 공식 데이터 (병원급 이상):</strong> 얼마케어는 병원 광고·협찬을 받지 않으며, 심평원 공공 API로 개방된 전국 병원급 이상(종합·전문·치과·한방병원) 753개 <strong class="text-orange-700 font-extrabold">비급여</strong> 진료비를 실시간으로 보여줍니다.</div>
+          <div class="text-xs text-slate-600">※ 동네 1차 의원(의원·치과의원)은 현재 심평원 API 미개방 대상으로, 향후 정부 확대 시 즉시 반영됩니다.</div>
         </div>
       </div>
     </div>
@@ -2495,8 +2486,8 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       state.meta = meta;
 
       document.getElementById('liveProofBadge').textContent =
-        '심평원 공식 · ' + (meta.items?.length || 0).toLocaleString('ko-KR') + '개 항목 · ' +
-        (meta.totals?.hospitals || 0).toLocaleString('ko-KR') + '개 병원 등록';
+        '전국 병원급 이상 · ' + (meta.items?.length || 0).toLocaleString('ko-KR') + '개 비급여 · ' +
+        (meta.totals?.hospitals || 0).toLocaleString('ko-KR') + '개 병원';
 
       const items = meta.items || [];
       if (state.item) {
@@ -2952,7 +2943,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
         let noticeHtml = '';
         if (isFallback && searchedSggu !== 'ALL') {
           noticeHtml = '<div class="md:col-span-2 bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 text-xs sm:text-sm">' +
-            '<span class="text-amber-950 break-keep">📍 <strong>' + queriedRegion + ' · ' + queriedItem + '</strong> 공개 병원이 없어 <strong>' + d.sidoName + ' 전체 ' + baseHospitals.length + '곳</strong>을 대신 보여드려요.</span>' +
+            '<span class="text-amber-950 break-keep">📍 <strong>' + queriedRegion + ' · ' + queriedItem + '</strong> 공개된 병원급(종합·치과·전문병원)이 없어 <strong>' + d.sidoName + ' 전체 ' + baseHospitals.length + '곳</strong>을 대신 보여드려요. <a href="https://www.hira.or.kr/re/diag/getNpayItemInfo.do" target="_blank" rel="noopener noreferrer" class="underline font-extrabold text-amber-800 hover:text-amber-950 ml-1 whitespace-nowrap">동네 의원 심평원 조회 ↗</a></span>' +
             '<div class="flex flex-wrap items-center gap-2 shrink-0">' +
               allViewBtnAmber +
               '<button type="button" id="expandToSidoBtn" class="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shrink-0 whitespace-nowrap">' + d.sidoName + ' 전체로 전환</button>' +
@@ -2960,7 +2951,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
           '</div>';
         } else if (searchedSggu !== 'ALL' && baseHospitals.length < 3 && (d.totalSidoCount || 0) > baseHospitals.length) {
           noticeHtml = '<div class="md:col-span-2 bg-blue-50/90 border border-blue-200 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 text-xs sm:text-sm">' +
-            '<span class="text-slate-800 break-keep">📍 <strong>' + queriedRegion + ' · ' + queriedItem + '</strong> 공개 병원이 <strong>' + baseHospitals.length + '곳</strong>뿐이에요.</span>' +
+            '<span class="text-slate-800 break-keep">📍 <strong>' + queriedRegion + ' · ' + queriedItem + '</strong> 공개된 병원급이 <strong>' + baseHospitals.length + '곳</strong>뿐이에요.</span>' +
             '<div class="flex flex-wrap items-center gap-2 shrink-0">' +
               allViewBtnBlue +
               '<button type="button" id="expandToSidoBtn" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shrink-0 whitespace-nowrap">' +
@@ -3159,7 +3150,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
     const headerShareBtn = document.getElementById('headerShareSiteBtn');
     if (headerShareBtn) {
       headerShareBtn.addEventListener('click', async () => {
-        const copyText = '[얼마케어] 같은 치료인데 우리 동네 병원은 얼마일까?\\n전국 17개 시·도 753개 비급여 진료비 10초 비교 (심평원 공식·무료)\\n👉 https://ulmacare.com';
+        const copyText = '[얼마케어] 같은 치료인데 병원마다 왜 수십만 원 차이일까?\\n전국 17개 시·도 병원급 이상 753개 비급여 진료비 10초 비교 (심평원 공식·무료)\\n👉 https://ulmacare.com';
         const ok = await copyTextReliable(copyText);
         if (ok) {
           flashCopyButton(headerShareBtn, '복사됨 ✓');
@@ -3788,7 +3779,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
 </html>`;
 }
 
-const CACHE_VERSION = 'v6.3';
+const CACHE_VERSION = 'v6.4';
 
 function getEdgeCacheTtl(path) {
   if (path === '/sitemap.xml') return 21600;
@@ -4052,14 +4043,10 @@ export default {
                WHERE p.npay_cd IN (${ph}) AND h.sido_cd = ? AND h.sggu_cd = ? AND p.cur_amt > 0
                ORDER BY p.cur_amt ASC LIMIT 300`
             ).bind(...codes, sidoObj.cd, cleanSggu).all()).results || [];
-            if (rows.length < 5) {
-              const clinicCl = getPrimaryClinicClCd(tab.defaultCode, tab.dept);
-              const [hospLive, clinicLive] = await Promise.all([
-                fetchAndCachePricesOnDemand(env, sidoObj.cd, tab.defaultCode, cleanSggu, '', true),
-                fetchAndCachePricesOnDemand(env, sidoObj.cd, tab.defaultCode, cleanSggu, clinicCl, true),
-              ]);
-              source = (hospLive.source === 'live' || clinicLive.source === 'live') ? 'live' : hospLive.source;
-              apiError = (hospLive.source === 'error' && clinicLive.source === 'error') ? (hospLive.error || clinicLive.error || '') : '';
+            if (!rows.length) {
+              const liveRes = await fetchAndCachePricesOnDemand(env, sidoObj.cd, tab.defaultCode, cleanSggu, '', true);
+              source = liveRes.source;
+              apiError = liveRes.error || '';
               rows = (await env.DB.prepare(
                 `SELECT h.ykiho, h.yadm_nm, h.cl_cd_nm, h.sido_cd, h.sido_nm, h.sggu_cd, h.sggu_nm, p.npay_cd, p.cur_amt, p.yadm_npay_nm
                  FROM prices p JOIN hospitals h ON p.ykiho = h.ykiho
@@ -4168,16 +4155,11 @@ export default {
                WHERE p.npay_cd IN (${ph}) AND h.sido_cd = ? AND h.sggu_cd = ? AND p.cur_amt > 0
                ORDER BY p.cur_amt ASC LIMIT 300`
             ).bind(...codes, sidoObj.cd, cleanSggu).all()).results || [];
-            if (rows.length < 5) {
-              const repCode = codes[0];
-              if (repCode) {
-                const clinicCl = getPrimaryClinicClCd(repCode, deptId);
-                const [hospLive, clinicLive] = await Promise.all([
-                  fetchAndCachePricesOnDemand(env, sidoObj.cd, repCode, cleanSggu, '', true),
-                  fetchAndCachePricesOnDemand(env, sidoObj.cd, repCode, cleanSggu, clinicCl, true),
-                ]);
-                source = (hospLive.source === 'live' || clinicLive.source === 'live') ? 'live' : hospLive.source;
-                apiError = (hospLive.source === 'error' && clinicLive.source === 'error') ? (hospLive.error || clinicLive.error || '') : '';
+            if (!rows.length) {
+              for (const repCode of codes.slice(0, 2)) {
+                const liveRes = await fetchAndCachePricesOnDemand(env, sidoObj.cd, repCode, cleanSggu, '', true);
+                source = liveRes.source;
+                apiError = liveRes.error || '';
               }
               rows = (await env.DB.prepare(
                 `SELECT h.ykiho, h.yadm_nm, h.cl_cd_nm, h.sido_cd, h.sido_nm, h.sggu_cd, h.sggu_nm, p.npay_cd, p.cur_amt, p.yadm_npay_nm
@@ -4232,7 +4214,7 @@ export default {
           npay_cd: itemCd,
           item_slug: deptId,
           npay_kor_nm: grpTitle,
-          ai_summary: `${subName === 'ALL' ? '선택하신 진료과' : subName}에 속한 심평원 공식 비급여 항목을 한데 모아 동네 최저가를 쉽게 비교할 수 있게 정리했어요.`,
+          ai_summary: `${subName === 'ALL' ? '선택하신 진료과' : subName}에 속한 심평원 공식 비급여 항목을 한데 모아 전국 병원급 비급여 최저가를 쉽게 비교할 수 있게 정리했어요.`,
           ai_tip: '병원마다 사용하는 재료·장비·세부 항목이 다르므로 각 카드의 세부 항목 표시와 가격표를 함께 확인해 보세요.',
           unit: '회',
           default_qty: 1,
@@ -4258,13 +4240,9 @@ export default {
       let fallbackUsed = false;
 
       if (cleanSggu) {
-        const clinicCl = getPrimaryClinicClCd(itemCd, '');
-        const [hospLive, clinicLive] = await Promise.all([
-          fetchAndCachePricesOnDemand(env, sidoObj.cd, itemCd, cleanSggu, '', true),
-          fetchAndCachePricesOnDemand(env, sidoObj.cd, itemCd, cleanSggu, clinicCl, true),
-        ]);
-        source = (hospLive.source === 'live' || clinicLive.source === 'live') ? 'live' : hospLive.source;
-        apiError = (hospLive.source === 'error' && clinicLive.source === 'error') ? (hospLive.error || clinicLive.error || '') : '';
+        const liveRes = await fetchAndCachePricesOnDemand(env, sidoObj.cd, itemCd, cleanSggu, '', true);
+        source = liveRes.source;
+        apiError = liveRes.error || '';
       } else {
         const existingCnt = await env.DB.prepare(
           `SELECT COUNT(*) AS cnt FROM prices p JOIN hospitals h ON p.ykiho = h.ykiho
@@ -4499,8 +4477,8 @@ export default {
     const initialSggu = qsSggu || 'ALL';
 
     const sidoNameSeo = SIDO_LIST.find((s) => s.cd === initialSido)?.nm || '서울';
-    let seoTitle = '얼마케어 (ulmacare.com) · 전국 753개 비급여 진료비 동네 최저가 & 총치료비 판독기';
-    let seoDesc = '심평원 공식 데이터 기반 전국 17개 시·도 753개 비급여 진료비 동네 최저가, 가성비 신호등, 횟수별 총치료비 자동 계산기.';
+    let seoTitle = '얼마케어 (ulmacare.com) · 전국 병원급 753개 비급여 진료비 최저가 & 총치료비 판독기';
+    let seoDesc = '심평원 공식 데이터 기반 전국 17개 시·도 병원급 이상(종합·전문·치과·한방병원) 753개 비급여 진료비 최저가, 가성비 신호등, 총치료비 자동 계산기.';
     let canonicalUrl = 'https://ulmacare.com/';
     let robotsMeta = 'index, follow';
 
@@ -4546,19 +4524,7 @@ export default {
     let done = 0;
     const MAX_PER_RUN = 3;
 
-    // 1트랙: 대도시 동네 의원(clCd=31) · 치과의원(clCd=51) 우선 수집 (저렴한 동네 의원 확보!)
-    for (const sidoCd of CLINIC_PREWARM_SIDOS) {
-      for (const t of CLINIC_PREWARM_TARGETS) {
-        if (done >= MAX_PER_RUN) return;
-        const key = `${sidoCd}:${t.itemCd}:cl${t.clCd}`;
-        if (cachedSet.has(key)) continue;
-        await fetchAndCachePricesOnDemand(env, sidoCd, t.itemCd, '', t.clCd);
-        cachedSet.add(key);
-        done++;
-      }
-    }
-
-    // 2트랙: 주요 16개 대표 진료 × 전국 17개 시·도 전체 채우기
+    // 1트랙: 주요 16개 대표 비급여 × 전국 17개 시·도 병원급 이상 전체 채우기
     for (const sidoCd of PREWARM_SIDOS) {
       for (const itemCd of PREWARM_ITEMS) {
         if (done >= MAX_PER_RUN) return;
@@ -4570,39 +4536,20 @@ export default {
       }
     }
 
-    // 3트랙: 구·군 단위 1차 동네 치과의원(51)·동네 의원(31) + 병원급 통합 순환 수집 (서울 25개 구 우선 → 전국 시·군·구 확장)
+    // 2트랙: 전국 시·군·구 단위 6대 인기 비급여 병원급 순환 수집 (서울 25개 구 우선 → 전국 확장)
     const allSggus = await env.DB.prepare(
       `SELECT DISTINCT sido_cd, sggu_cd
        FROM hospitals
        WHERE sido_cd != '' AND sggu_cd != '' AND sggu_cd != '000000'
        ORDER BY CASE WHEN sido_cd = '110000' THEN 0 ELSE 1 END, sido_cd ASC, sggu_cd ASC`
     ).all();
-    const top6WithClinic = [
-      { itemCd: 'UB0010051', clCd: '51' }, // 임플란트 지르코니아 (치과의원)
-      { itemCd: 'MX1220000', clCd: '31' }, // 도수치료 (동네 의원)
-      { itemCd: '3Z5200303', clCd: '31' }, // 대상포진 싱그릭스 (동네 의원)
-      { itemCd: '3Z5201118', clCd: '31' }, // 독감 백신 (동네 의원)
-      { itemCd: 'EB4410000', clCd: '31' }, // 초음파 (동네 의원)
-      { itemCd: 'HE1110000', clCd: '31' }, // MRI (동네 의원)
-    ];
-    // 3-A: 먼저 모든 구·군의 1차 동네 치과의원(51)·의원(31) 수집
+    const top6 = ['MX1220000', 'UB0010051', 'HE1110000', '3Z5200303', '3Z5201118', 'EB4410000'];
     for (const row of (allSggus.results || [])) {
-      for (const t of top6WithClinic) {
+      for (const itemCd of top6) {
         if (done >= MAX_PER_RUN) return;
-        const key = `${row.sido_cd}:${row.sggu_cd}:${t.itemCd}:cl${t.clCd}`;
+        const key = `${row.sido_cd}:${row.sggu_cd}:${itemCd}`;
         if (cachedSet.has(key)) continue;
-        await fetchAndCachePricesOnDemand(env, row.sido_cd, t.itemCd, row.sggu_cd, t.clCd);
-        cachedSet.add(key);
-        done++;
-      }
-    }
-    // 3-B: 구·군별 2·3차 병원급 보강
-    for (const row of (allSggus.results || [])) {
-      for (const t of top6WithClinic) {
-        if (done >= MAX_PER_RUN) return;
-        const key = `${row.sido_cd}:${row.sggu_cd}:${t.itemCd}`;
-        if (cachedSet.has(key)) continue;
-        await fetchAndCachePricesOnDemand(env, row.sido_cd, t.itemCd, row.sggu_cd, '');
+        await fetchAndCachePricesOnDemand(env, row.sido_cd, itemCd, row.sggu_cd, '');
         cachedSet.add(key);
         done++;
       }
