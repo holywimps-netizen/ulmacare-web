@@ -525,6 +525,14 @@ async function ensureAllItemsLoaded(env) {
   return { synced: true, count: stmts.length };
 }
 
+function getPrimaryClinicClCd(itemCd = '', deptId = '') {
+  const cd = String(itemCd || '').toUpperCase();
+  const d = String(deptId || '').toLowerCase();
+  if (d === 'dental' || cd === 'ALL:IMPLANT' || cd.startsWith('U')) return '51';
+  if (d === 'oriental' || cd.startsWith('9')) return '93';
+  return '31';
+}
+
 async function fetchAndCachePricesOnDemand(env, sidoCd, itemCd, sgguCd = '', clCd = '', fastMode = false) {
   await ensureCacheTable(env.DB);
   const cleanSggu = sgguCd && sgguCd !== 'ALL' ? String(sgguCd).trim() : '';
@@ -3780,7 +3788,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
 </html>`;
 }
 
-const CACHE_VERSION = 'v6.2';
+const CACHE_VERSION = 'v6.3';
 
 function getEdgeCacheTtl(path) {
   if (path === '/sitemap.xml') return 21600;
@@ -4044,10 +4052,14 @@ export default {
                WHERE p.npay_cd IN (${ph}) AND h.sido_cd = ? AND h.sggu_cd = ? AND p.cur_amt > 0
                ORDER BY p.cur_amt ASC LIMIT 300`
             ).bind(...codes, sidoObj.cd, cleanSggu).all()).results || [];
-            if (!rows.length) {
-              const liveRes = await fetchAndCachePricesOnDemand(env, sidoObj.cd, tab.defaultCode, cleanSggu, '', true);
-              source = liveRes.source;
-              apiError = liveRes.error || '';
+            if (rows.length < 5) {
+              const clinicCl = getPrimaryClinicClCd(tab.defaultCode, tab.dept);
+              const [hospLive, clinicLive] = await Promise.all([
+                fetchAndCachePricesOnDemand(env, sidoObj.cd, tab.defaultCode, cleanSggu, '', true),
+                fetchAndCachePricesOnDemand(env, sidoObj.cd, tab.defaultCode, cleanSggu, clinicCl, true),
+              ]);
+              source = (hospLive.source === 'live' || clinicLive.source === 'live') ? 'live' : hospLive.source;
+              apiError = (hospLive.source === 'error' && clinicLive.source === 'error') ? (hospLive.error || clinicLive.error || '') : '';
               rows = (await env.DB.prepare(
                 `SELECT h.ykiho, h.yadm_nm, h.cl_cd_nm, h.sido_cd, h.sido_nm, h.sggu_cd, h.sggu_nm, p.npay_cd, p.cur_amt, p.yadm_npay_nm
                  FROM prices p JOIN hospitals h ON p.ykiho = h.ykiho
@@ -4156,11 +4168,16 @@ export default {
                WHERE p.npay_cd IN (${ph}) AND h.sido_cd = ? AND h.sggu_cd = ? AND p.cur_amt > 0
                ORDER BY p.cur_amt ASC LIMIT 300`
             ).bind(...codes, sidoObj.cd, cleanSggu).all()).results || [];
-            if (!rows.length) {
-              for (const repCode of codes.slice(0, 2)) {
-                const liveRes = await fetchAndCachePricesOnDemand(env, sidoObj.cd, repCode, cleanSggu, '', true);
-                source = liveRes.source;
-                apiError = liveRes.error || '';
+            if (rows.length < 5) {
+              const repCode = codes[0];
+              if (repCode) {
+                const clinicCl = getPrimaryClinicClCd(repCode, deptId);
+                const [hospLive, clinicLive] = await Promise.all([
+                  fetchAndCachePricesOnDemand(env, sidoObj.cd, repCode, cleanSggu, '', true),
+                  fetchAndCachePricesOnDemand(env, sidoObj.cd, repCode, cleanSggu, clinicCl, true),
+                ]);
+                source = (hospLive.source === 'live' || clinicLive.source === 'live') ? 'live' : hospLive.source;
+                apiError = (hospLive.source === 'error' && clinicLive.source === 'error') ? (hospLive.error || clinicLive.error || '') : '';
               }
               rows = (await env.DB.prepare(
                 `SELECT h.ykiho, h.yadm_nm, h.cl_cd_nm, h.sido_cd, h.sido_nm, h.sggu_cd, h.sggu_nm, p.npay_cd, p.cur_amt, p.yadm_npay_nm
@@ -4216,7 +4233,7 @@ export default {
           item_slug: deptId,
           npay_kor_nm: grpTitle,
           ai_summary: `${subName === 'ALL' ? '선택하신 진료과' : subName}에 속한 심평원 공식 비급여 항목을 한데 모아 동네 최저가를 쉽게 비교할 수 있게 정리했어요.`,
-          ai_tip: '병원마다 사용하는 재료·장비·세부 항목이 다르므로 각 카드의 파란 태그와 가격표를 함께 확인해 보세요.',
+          ai_tip: '병원마다 사용하는 재료·장비·세부 항목이 다르므로 각 카드의 세부 항목 표시와 가격표를 함께 확인해 보세요.',
           unit: '회',
           default_qty: 1,
         };
@@ -4241,9 +4258,13 @@ export default {
       let fallbackUsed = false;
 
       if (cleanSggu) {
-        const liveRes = await fetchAndCachePricesOnDemand(env, sidoObj.cd, itemCd, cleanSggu, '', true);
-        source = liveRes.source;
-        apiError = liveRes.error || '';
+        const clinicCl = getPrimaryClinicClCd(itemCd, '');
+        const [hospLive, clinicLive] = await Promise.all([
+          fetchAndCachePricesOnDemand(env, sidoObj.cd, itemCd, cleanSggu, '', true),
+          fetchAndCachePricesOnDemand(env, sidoObj.cd, itemCd, cleanSggu, clinicCl, true),
+        ]);
+        source = (hospLive.source === 'live' || clinicLive.source === 'live') ? 'live' : hospLive.source;
+        apiError = (hospLive.source === 'error' && clinicLive.source === 'error') ? (hospLive.error || clinicLive.error || '') : '';
       } else {
         const existingCnt = await env.DB.prepare(
           `SELECT COUNT(*) AS cnt FROM prices p JOIN hospitals h ON p.ykiho = h.ykiho
@@ -4549,17 +4570,39 @@ export default {
       }
     }
 
-    // 3트랙: 서울(110000) 주요 구(sgguCd) 단위 6대 인기 항목 순환 보강
-    const seoulSggus = await env.DB.prepare(
-      `SELECT DISTINCT sggu_cd FROM hospitals WHERE sido_cd = '110000' AND sggu_cd != '' AND sggu_cd != '000000' ORDER BY sggu_cd ASC`
+    // 3트랙: 구·군 단위 1차 동네 치과의원(51)·동네 의원(31) + 병원급 통합 순환 수집 (서울 25개 구 우선 → 전국 시·군·구 확장)
+    const allSggus = await env.DB.prepare(
+      `SELECT DISTINCT sido_cd, sggu_cd
+       FROM hospitals
+       WHERE sido_cd != '' AND sggu_cd != '' AND sggu_cd != '000000'
+       ORDER BY CASE WHEN sido_cd = '110000' THEN 0 ELSE 1 END, sido_cd ASC, sggu_cd ASC`
     ).all();
-    const top6 = ['MX1220000', 'UB0010051', 'HE1110000', '3Z5200303', '3Z5201118', 'EB4410000'];
-    for (const row of (seoulSggus.results || [])) {
-      for (const itemCd of top6) {
+    const top6WithClinic = [
+      { itemCd: 'UB0010051', clCd: '51' }, // 임플란트 지르코니아 (치과의원)
+      { itemCd: 'MX1220000', clCd: '31' }, // 도수치료 (동네 의원)
+      { itemCd: '3Z5200303', clCd: '31' }, // 대상포진 싱그릭스 (동네 의원)
+      { itemCd: '3Z5201118', clCd: '31' }, // 독감 백신 (동네 의원)
+      { itemCd: 'EB4410000', clCd: '31' }, // 초음파 (동네 의원)
+      { itemCd: 'HE1110000', clCd: '31' }, // MRI (동네 의원)
+    ];
+    // 3-A: 먼저 모든 구·군의 1차 동네 치과의원(51)·의원(31) 수집
+    for (const row of (allSggus.results || [])) {
+      for (const t of top6WithClinic) {
         if (done >= MAX_PER_RUN) return;
-        const key = `110000:${row.sggu_cd}:${itemCd}`;
+        const key = `${row.sido_cd}:${row.sggu_cd}:${t.itemCd}:cl${t.clCd}`;
         if (cachedSet.has(key)) continue;
-        await fetchAndCachePricesOnDemand(env, '110000', itemCd, row.sggu_cd, '');
+        await fetchAndCachePricesOnDemand(env, row.sido_cd, t.itemCd, row.sggu_cd, t.clCd);
+        cachedSet.add(key);
+        done++;
+      }
+    }
+    // 3-B: 구·군별 2·3차 병원급 보강
+    for (const row of (allSggus.results || [])) {
+      for (const t of top6WithClinic) {
+        if (done >= MAX_PER_RUN) return;
+        const key = `${row.sido_cd}:${row.sggu_cd}:${t.itemCd}`;
+        if (cachedSet.has(key)) continue;
+        await fetchAndCachePricesOnDemand(env, row.sido_cd, t.itemCd, row.sggu_cd, '');
         cachedSet.add(key);
         done++;
       }
