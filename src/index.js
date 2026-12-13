@@ -1664,8 +1664,8 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
   <!-- Hero Banner (Balanced, compact mobile proportion so search box & chips sit higher) -->
   <section class="relative overflow-hidden bg-gradient-to-b from-slate-950 via-blue-950 to-blue-900 text-white pt-6 pb-10 sm:pt-8 sm:pb-12 px-5 sm:px-4">
     <div class="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-blue-500/20 blur-3xl"></div>
-    <div class="relative max-w-4xl mx-auto space-y-4">
-      <div class="flex flex-wrap items-center gap-2">
+    <div class="relative max-w-4xl mx-auto space-y-4 sm:text-center">
+      <div class="flex flex-wrap items-center sm:justify-center gap-2">
         <span class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs sm:text-sm font-semibold text-sky-200">
           <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
           <span>심평원 공식 · 전국 병원급 이상 100% 중립 비교</span>
@@ -1682,7 +1682,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
             <span class="text-amber-300 font-black underline decoration-amber-400/80 decoration-2 underline-offset-4">비급여</span> <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-300 to-emerald-300">진료비</span>, 10초 만에 비교하세요
           </span>
         </h1>
-        <p class="text-[13px] sm:text-[15px] text-slate-200/90 leading-[1.7] max-w-2xl break-keep">
+        <p class="text-[13px] sm:text-[15px] text-slate-200/90 leading-[1.7] max-w-2xl sm:mx-auto break-keep">
           전국 병원급 이상(종합·전문·치과·한방병원) <strong class="text-amber-300 font-extrabold">753개 비급여</strong> 공식 가격 비교
         </p>
       </div>
@@ -3764,7 +3764,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
 </html>`;
 }
 
-const CACHE_VERSION = 'v6.6';
+const CACHE_VERSION = 'v6.7';
 let memMetaCache = { data: null, ts: 0 };
 const memSgguCache = new Map();
 async function getSgguListCached(db, sidoCd) {
