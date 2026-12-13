@@ -1662,44 +1662,29 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
   </header>
 
   <!-- Hero Banner (Balanced, compact mobile proportion so search box & chips sit higher) -->
-  <section class="relative overflow-hidden bg-gradient-to-b from-slate-950 via-blue-950 to-blue-900 text-white pt-3 pb-7 sm:pt-4 sm:pb-10 px-4">
+  <section class="relative overflow-hidden bg-gradient-to-b from-slate-950 via-blue-950 to-blue-900 text-white pt-6 pb-10 sm:pt-8 sm:pb-12 px-5 sm:px-4">
     <div class="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-blue-500/20 blur-3xl"></div>
-    <div class="relative max-w-4xl mx-auto space-y-2 sm:space-y-3">
-      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+    <div class="relative max-w-4xl mx-auto space-y-4">
+      <div class="flex flex-wrap items-center gap-2">
         <span class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs sm:text-sm font-semibold text-sky-200">
           <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
           <span>심평원 공식 · 전국 병원급 이상 100% 중립 비교</span>
         </span>
-        <span id="liveProofBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-[11px] sm:text-sm font-bold text-emerald-300">
+        <span id="liveProofBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-[11px] sm:text-sm font-bold text-emerald-300">
           전국 병원급 이상 · 비급여 항목 불러오는 중...
         </span>
       </div>
 
-      <div class="space-y-1 sm:space-y-2">
-        <h1 class="text-[19px] sm:text-[28px] font-extrabold tracking-tight leading-[1.35] text-white break-keep">
-          <span class="block">같은 치료인데 병원마다 왜 <span class="text-sky-300">수십만 원</span> 차이일까?</span>
-          <span class="block mt-0.5">
-            <span class="text-amber-300 font-black underline decoration-amber-400/80 decoration-2 underline-offset-4">비급여</span> <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-300 to-emerald-300">진료비 비교</span>, 10초 만에 확인하세요
+      <div class="space-y-3 sm:space-y-3.5">
+        <h1 class="text-[20px] sm:text-[28px] font-extrabold tracking-tight leading-[1.5] sm:leading-[1.45] text-white break-keep">
+          <span class="block">같은 치료, 병원마다 왜 <span class="text-sky-300">수십만 원</span> 차이일까?</span>
+          <span class="block mt-1.5">
+            <span class="text-amber-300 font-black underline decoration-amber-400/80 decoration-2 underline-offset-4">비급여</span> <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-300 to-emerald-300">진료비</span>, 10초 만에 비교하세요
           </span>
         </h1>
-        <p class="text-xs sm:text-[15px] text-slate-200 leading-relaxed max-w-3xl break-keep">
-          전국 17개 시·도 종합·전문·치과·한방병원(병원급 이상) <strong class="text-amber-300 font-extrabold">753개 비급여 항목</strong>을 의학 용어 몰라도 바로 비교하세요.
+        <p class="text-[13px] sm:text-[15px] text-slate-200/90 leading-[1.7] max-w-2xl break-keep">
+          전국 병원급 이상(종합·전문·치과·한방병원) <strong class="text-amber-300 font-extrabold">753개 비급여</strong> 공식 가격 비교
         </p>
-      </div>
-
-      <div class="hidden sm:grid sm:grid-cols-3 gap-3 pt-1">
-        <div class="rounded-2xl bg-white/[0.08] border border-white/15 px-4 py-2.5">
-          <div class="text-sm sm:text-base font-extrabold text-emerald-300">총치료비 부담 큰 분</div>
-          <p class="text-sm text-slate-200 mt-0.5 leading-relaxed">도수 10회·임플란트 여러 개 총액과 절약액을 즉시 계산</p>
-        </div>
-        <div class="rounded-2xl bg-white/[0.08] border border-white/15 px-4 py-2.5">
-          <div class="text-sm sm:text-base font-extrabold text-sky-300">광고·바가지 걱정되는 분</div>
-          <p class="text-sm text-slate-200 mt-0.5 leading-relaxed">병원 협찬 없이 심평원 공식 가격으로 신호등 판독</p>
-        </div>
-        <div class="rounded-2xl bg-white/[0.08] border border-white/15 px-4 py-2.5">
-          <div class="text-sm sm:text-base font-extrabold text-amber-300">의학 용어가 어려운 분</div>
-          <p class="text-sm text-slate-200 mt-0.5 leading-relaxed">쉬운 옵션 선택과 네이버 지도 후기까지 바로 연결</p>
-        </div>
       </div>
     </div>
   </section>
@@ -3779,7 +3764,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
 </html>`;
 }
 
-const CACHE_VERSION = 'v6.5';
+const CACHE_VERSION = 'v6.6';
 let memMetaCache = { data: null, ts: 0 };
 const memSgguCache = new Map();
 async function getSgguListCached(db, sidoCd) {
