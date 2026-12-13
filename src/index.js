@@ -3779,7 +3779,23 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
 </html>`;
 }
 
-const CACHE_VERSION = 'v6.4';
+const CACHE_VERSION = 'v6.5';
+let memMetaCache = { data: null, ts: 0 };
+const memSgguCache = new Map();
+async function getSgguListCached(db, sidoCd) {
+  const now = Date.now();
+  const hit = memSgguCache.get(sidoCd);
+  if (hit && (now - hit.ts) < 6 * 3600 * 1000) return hit.list;
+  const rows = await db.prepare(
+    `SELECT DISTINCT sggu_cd AS cd, sggu_nm AS nm
+     FROM hospitals
+     WHERE sido_cd = ? AND sggu_cd != '' AND sggu_cd != '000000' AND sggu_nm != '' AND sggu_nm != '전체'
+     ORDER BY sggu_nm ASC`
+  ).bind(sidoCd).all();
+  const list = rows.results || [];
+  if (list.length) memSgguCache.set(sidoCd, { list, ts: now });
+  return list;
+}
 
 function getEdgeCacheTtl(path) {
   if (path === '/sitemap.xml') return 21600;
@@ -3869,52 +3885,17 @@ export default {
         'https://ulmacare.com/terms',
         'https://ulmacare.com/contact',
       ]);
-      const popCodes = POPULAR_TABS.map((t) => t.defaultCode);
-      const codeToSlug = Object.fromEntries(POPULAR_TABS.map((t) => [t.defaultCode, t.slug]));
-      const sidoCdToSlug = Object.fromEntries(SIDO_LIST.map((s) => [s.cd, s.slug]));
-      for (const t of POPULAR_TABS) locSet.add(`https://ulmacare.com/price/${t.slug}`);
-
-      // 1) 시·도 × 인기 6대 항목 중 병원 3곳 이상만 자동 색인
-      const ph = popCodes.map(() => '?').join(',');
-      const sidoStats = await env.DB.prepare(
-        `SELECT p.npay_cd, h.sido_cd, COUNT(DISTINCT p.ykiho) AS cnt
-         FROM prices p JOIN hospitals h ON p.ykiho = h.ykiho
-         WHERE p.npay_cd IN (${ph}) AND p.cur_amt > 0
-         GROUP BY p.npay_cd, h.sido_cd HAVING cnt >= 3`
-      ).bind(...popCodes).all();
-      for (const r of (sidoStats.results || [])) {
-        const iSlug = codeToSlug[r.npay_cd];
-        const sSlug = sidoCdToSlug[r.sido_cd];
-        if (iSlug && sSlug) locSet.add(`https://ulmacare.com/price/${iSlug}/${sSlug}`);
-      }
-
-      // 2) 시·군·구 × 인기 6대 항목 중 병원 3곳 이상만 자동 색인 (핵심 지역 트래픽원)
-      const sgguStats = await env.DB.prepare(
-        `SELECT p.npay_cd, h.sido_cd, h.sggu_nm, COUNT(DISTINCT p.ykiho) AS cnt
-         FROM prices p JOIN hospitals h ON p.ykiho = h.ykiho
-         WHERE p.npay_cd IN (${ph}) AND p.cur_amt > 0 AND h.sggu_nm != '' AND h.sggu_nm != '전체'
-         GROUP BY p.npay_cd, h.sido_cd, h.sggu_nm HAVING cnt >= 3
-         ORDER BY cnt DESC LIMIT 1500`
-      ).bind(...popCodes).all();
-      for (const r of (sgguStats.results || [])) {
-        const iSlug = codeToSlug[r.npay_cd];
-        const sSlug = sidoCdToSlug[r.sido_cd];
-        if (iSlug && sSlug && r.sggu_nm) {
-          locSet.add(`https://ulmacare.com/price/${iSlug}/${sSlug}/${encodeURIComponent(r.sggu_nm)}`);
+      // v6.5 Zero-D1 Sitemap: 핵심 17개 시·도 × 6대 인기 비급여 + 가이드/안내 페이지만 색인 (D1 풀스캔 0건)
+      for (const t of POPULAR_TABS) {
+        locSet.add(`https://ulmacare.com/price/${t.slug}`);
+        for (const s of SIDO_LIST) {
+          locSet.add(`https://ulmacare.com/price/${t.slug}/${s.slug}`);
         }
-      }
-
-      // 3) 비급여 항목 5개 이상 보유한 병원 가격표 페이지
-      const hospStats = await env.DB.prepare(
-        `SELECT ykiho, COUNT(*) AS cnt FROM prices WHERE cur_amt > 0 GROUP BY ykiho HAVING cnt >= 5 ORDER BY cnt DESC LIMIT 300`
-      ).all();
-      for (const r of (hospStats.results || [])) {
-        locSet.add(`https://ulmacare.com/hospital/${encodeURIComponent(r.ykiho)}`);
       }
 
       const xmlUrls = [...locSet].map((u) => `<url><loc>${u}</loc></url>`).join('');
       return new Response(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${xmlUrls}</urlset>`, {
-        headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=1800, s-maxage=21600' },
+        headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=3600, s-maxage=86400' },
       });
     }
 
@@ -3983,17 +3964,15 @@ export default {
 
     if (path === '/api/sggus') {
       const sidoCd = (url.searchParams.get('sido') || '110000').trim();
-      const sgguRows = await env.DB.prepare(
-        `SELECT DISTINCT sggu_cd AS cd, sggu_nm AS nm
-         FROM hospitals
-         WHERE sido_cd = ? AND sggu_cd != '' AND sggu_cd != '000000' AND sggu_nm != '' AND sggu_nm != '전체'
-         ORDER BY sggu_nm ASC`
-      ).bind(sidoCd).all();
-      const list = sgguRows.results || [];
-      return jsonRes({ sidoCd, sgguList: list }, 200, 600, 21600, list.length === 0);
+      const list = await getSgguListCached(env.DB, sidoCd);
+      return jsonRes({ sidoCd, sgguList: list }, 200, 600, 86400, list.length === 0);
     }
 
     if (path === '/api/meta') {
+      const now = Date.now();
+      if (memMetaCache.data && (now - memMetaCache.ts) < 3600 * 1000) {
+        return jsonRes(memMetaCache.data, 200, 600, 21600, false);
+      }
       await ensureAllItemsLoaded(env);
       const itemsRes = await env.DB.prepare('SELECT npay_cd, item_slug, npay_kor_nm, display_nm FROM items ORDER BY is_popular DESC, display_nm ASC').all();
       const leafItems = (itemsRes.results || []).filter((it) => !isParentHeaderCode(it.npay_cd)).map((it) => {
@@ -4001,12 +3980,13 @@ export default {
         return { ...it, item_slug: c.slug, dept: c.dept, display_nm: c.displayNm };
       });
       const hospCnt = await env.DB.prepare('SELECT COUNT(*) AS cnt FROM hospitals').first();
-      const priceCnt = await env.DB.prepare('SELECT COUNT(*) AS cnt FROM prices').first();
-      return jsonRes({
+      const payload = {
         sidos: SIDO_LIST,
         items: leafItems,
-        totals: { hospitals: hospCnt?.cnt || 0, prices: priceCnt?.cnt || 0 },
-      }, 200, 300, 3600, leafItems.length === 0);
+        totals: { hospitals: hospCnt?.cnt || 0, prices: 0 },
+      };
+      if (leafItems.length > 0) memMetaCache = { data: payload, ts: now };
+      return jsonRes(payload, 200, 600, 21600, leafItems.length === 0);
     }
 
     if (path === '/api/prices') {
@@ -4073,12 +4053,7 @@ export default {
              WHERE p.npay_cd IN (${ph}) AND h.sido_cd = ? AND p.cur_amt > 0`
           ).bind(...codes, sidoObj.cd).first();
 
-          const sgguRows = await env.DB.prepare(
-            `SELECT DISTINCT sggu_cd AS cd, sggu_nm AS nm
-             FROM hospitals
-             WHERE sido_cd = ? AND sggu_cd != '' AND sggu_cd != '000000' AND sggu_nm != '' AND sggu_nm != '전체'
-             ORDER BY sggu_nm ASC`
-          ).bind(sidoObj.cd).all();
+          const sgguRows = { results: await getSgguListCached(env.DB, sidoObj.cd) };
 
           const tagged = rows.map((r) => ({ ...r, item_short_label: labelByCode[r.npay_cd] || '' }));
           const synthItem = {
@@ -4199,12 +4174,7 @@ export default {
           totalSidoCount = totalSidoRow?.cnt || rows.length;
         }
 
-        const sgguRows = await env.DB.prepare(
-          `SELECT DISTINCT sggu_cd AS cd, sggu_nm AS nm
-           FROM hospitals
-           WHERE sido_cd = ? AND sggu_cd != '' AND sggu_cd != '000000' AND sggu_nm != '' AND sggu_nm != '전체'
-           ORDER BY sggu_nm ASC`
-        ).bind(sidoObj.cd).all();
+        const sgguRows = { results: await getSgguListCached(env.DB, sidoObj.cd) };
 
         const tagged = rows.map((r) => ({ ...r, item_short_label: labelByCode[r.npay_cd] || '' }));
         const grpTitle = subName === 'ALL'
@@ -4293,12 +4263,7 @@ export default {
          WHERE p.npay_cd = ? AND h.sido_cd = ?`
       ).bind(itemCd, sidoObj.cd).first();
 
-      const sgguRows = await env.DB.prepare(
-        `SELECT DISTINCT sggu_cd AS cd, sggu_nm AS nm
-         FROM hospitals
-         WHERE sido_cd = ? AND sggu_cd != '' AND sggu_cd != '000000' AND sggu_nm != '' AND sggu_nm != '전체'
-         ORDER BY sggu_nm ASC`
-      ).bind(sidoObj.cd).all();
+      const sgguRows = { results: await getSgguListCached(env.DB, sidoObj.cd) };
 
       const itemRow = await env.DB.prepare('SELECT * FROM items WHERE npay_cd = ?').bind(itemCd).first();
       return jsonRes({
@@ -4443,7 +4408,7 @@ export default {
             initialSggu: matchedSgguCd,
             initialHospitalYkiho: '',
           }),
-          { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=600, s-maxage=21600' } }
+          { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=600, s-maxage=86400' } }
         );
       }
     }
@@ -4506,7 +4471,7 @@ export default {
 
     return new Response(
       renderAppHtml({ seoTitle, seoDesc, seoUrl: url.href, canonicalUrl, robotsMeta, seoJsonLd: '', seoSectionHtml: '', initialSido, initialItem, initialSggu, initialHospitalYkiho }),
-      { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': initialHospitalYkiho ? 'public, max-age=0, s-maxage=21600' : 'public, max-age=0, s-maxage=3600' } }
+      { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': initialHospitalYkiho ? 'public, max-age=0, s-maxage=86400' : 'public, max-age=0, s-maxage=3600' } }
     );
   },
 
