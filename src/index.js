@@ -1358,6 +1358,8 @@ function renderStaticPage(pageKey) {
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>${escapeHtml(p.title)}</title>
   <meta name="description" content="${escapeHtml(p.desc)}" />
+  <link rel="canonical" href="https://ulmacare.com/${escapeHtml(pageKey)}" />
+  <meta property="og:url" content="https://ulmacare.com/${escapeHtml(pageKey)}" />
   <meta property="og:title" content="${escapeHtml(p.title)}" />
   <meta property="og:description" content="${escapeHtml(p.desc)}" />
   <meta name="theme-color" content="#1D4ED8" />
@@ -3764,7 +3766,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
 </html>`;
 }
 
-const CACHE_VERSION = 'v6.7';
+const CACHE_VERSION = 'v6.8';
 let memMetaCache = { data: null, ts: 0 };
 const memSgguCache = new Map();
 async function getSgguListCached(db, sidoCd) {
@@ -3800,6 +3802,12 @@ function makeEdgeCacheKey(url) {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    if (url.hostname === 'www.ulmacare.com' || (url.hostname === 'ulmacare.com' && url.protocol === 'http:')) {
+      const canonicalDest = new URL(url.toString());
+      canonicalDest.protocol = 'https:';
+      canonicalDest.hostname = 'ulmacare.com';
+      return Response.redirect(canonicalDest.toString(), 301);
+    }
     const path = url.pathname;
     const edgeTtl = request.method === 'GET' ? getEdgeCacheTtl(path) : 0;
     const edgeCache = (edgeTtl > 0 && typeof caches !== 'undefined' && caches.default) ? caches.default : null;
@@ -4423,7 +4431,8 @@ export default {
     const initialSido = (!initialHospitalYkiho && parts.length >= 2 && SIDO_LIST.some((s) => s.cd === parts[0]))
       ? parts[0]
       : (SIDO_LIST.some((s) => s.cd === qsSido) ? qsSido : '110000');
-    const initialItem = (!initialHospitalYkiho && parts.length >= 2) ? decodeURIComponent(parts[1]) : qsItem;
+    const isLegacySidoPath = !initialHospitalYkiho && parts.length >= 2 && SIDO_LIST.some((s) => s.cd === parts[0]);
+    const initialItem = isLegacySidoPath ? decodeURIComponent(parts[1]) : qsItem;
     const initialSggu = qsSggu || 'ALL';
 
     const sidoNameSeo = SIDO_LIST.find((s) => s.cd === initialSido)?.nm || '서울';
