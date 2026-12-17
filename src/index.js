@@ -170,7 +170,7 @@ const POPULAR_TABS = [
 const PREWARM_ITEMS = [
   'MX1220000', 'HE1130000', 'HE1110000', 'UB0010051', '3Z5200303', '3Z5201118', 'EB4410000',
   'ABZ010001', 'ABZ020001', '2Z9610001', '407100000', '490100000', 'SZ0840000', 'MY1420000',
-  'RZ5650000', '1Z9230003',
+  'RZ5650000', '1Z9230003', 'PDZ010000',
 ];
 const PREWARM_SIDOS = [
   '110000', '310000', '210000', '220000', '230000', '250000', '240000',
@@ -3766,7 +3766,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
 </html>`;
 }
 
-const CACHE_VERSION = 'v6.8';
+const CACHE_VERSION = 'v6.9';
 let memMetaCache = { data: null, ts: 0 };
 const memSgguCache = new Map();
 async function getSgguListCached(db, sidoCd) {
@@ -3841,7 +3841,7 @@ export default {
     if (path === '/manifest.webmanifest') return new Response(MANIFEST_JSON, { headers: { 'content-type': 'application/manifest+json; charset=utf-8' } });
     if (path === '/icon.svg') return new Response(ICON_SVG, { headers: { 'content-type': 'image/svg+xml' } });
     if (path === '/sw.js') return new Response(SW_JS, { headers: { 'content-type': 'application/javascript; charset=utf-8' } });
-    if (path === '/robots.txt') return new Response('User-agent: *\nAllow: /\nSitemap: https://ulmacare.com/sitemap.xml\n', { headers: { 'content-type': 'text/plain; charset=utf-8' } });
+    if (path === '/robots.txt') return new Response('User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: https://ulmacare.com/sitemap.xml\n', { headers: { 'content-type': 'text/plain; charset=utf-8' } });
 
     if (path === '/about' || path === '/privacy' || path === '/terms' || path === '/contact') {
       const html = renderStaticPage(path.slice(1));
