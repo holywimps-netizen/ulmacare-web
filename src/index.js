@@ -1233,7 +1233,7 @@ function renderStaticPage(pageKey) {
   const pages = {
     about: {
       title: '서비스 소개 및 데이터 출처 · 얼마케어',
-      desc: '얼마케어는 건강보험심사평가원 공식 비급여 진료비 공개 데이터를 기반으로 전국 17개 시·도 753개 항목의 병원별 가격을 광고 없이 중립적으로 비교합니다.',
+      desc: '얼마케어는 건강보험심사평가원 공식 비급여 진료비 공개 데이터를 기반으로 전국 17개 시·도 753개 항목의 병원별 가격을 병원 광고·순위 협찬 없이 중립적으로 비교합니다.',
       h1: '서비스 소개 및 데이터 출처',
       updated: '2026년 12월 기준',
       body: `
@@ -1243,8 +1243,8 @@ function renderStaticPage(pageKey) {
           <p>도수치료, MRI, 임플란트, 대상포진·독감 예방접종, 초음파 등 자주 찾는 6대 항목부터 전국 753개 <strong class="text-orange-700 font-extrabold">비급여</strong> 항목 전체와 병원별 가격표까지 의학 용어를 몰라도 쉽게 찾을 수 있습니다.</p>
         </section>
         <section class="space-y-2.5">
-          <h2 class="text-lg font-extrabold text-slate-900">2. 광고 없는 100% 중립 공식 데이터 및 제공 범위</h2>
-          <p>얼마케어는 특정 병원으로부터 광고비·협찬·순위 노출 비용을 일절 받지 않습니다. 모든 가격 정보는 <strong>건강보험심사평가원(심평원) <strong class="text-orange-700 font-extrabold">비급여</strong> 진료비 공개 공공데이터(공공저작물 제1유형)</strong>를 기반으로 하며, <strong>전국 상급종합병원·종합병원·병원·치과병원·한방병원·요양병원(병원급 이상)</strong>의 공식 신고 가격을 제공합니다.</p>
+          <h2 class="text-lg font-extrabold text-slate-900">2. 병원 광고·순위 협찬 없는 중립 가격 비교 및 제공 범위</h2>
+          <p>얼마케어는 특정 병원으로부터 광고비·협찬·순위 노출 비용을 일절 받지 않습니다. (단, 무료 서비스 유지 및 운영비 충당을 위해 사이트 일부 영역에 일반 배너·제휴 광고가 게재될 수 있으며, 이는 병원 가격 순위에 어떠한 영향도 미치지 않습니다.) 모든 가격 정보는 <strong>건강보험심사평가원(심평원) <strong class="text-orange-700 font-extrabold">비급여</strong> 진료비 공개 공공데이터(공공저작물 제1유형)</strong>를 기반으로 하며, <strong>전국 상급종합병원·종합병원·병원·치과병원·한방병원·요양병원(병원급 이상)</strong>의 공식 신고 가격을 제공합니다.</p>
           <p class="text-xs sm:text-sm text-slate-600">※ 동네 1차 의원(의원·치과의원·한의원)은 현재 심평원 공공 API 개방 범위에서 제외되어 있으며(<a href="https://www.hira.or.kr/re/diag/getNpayItemInfo.do" target="_blank" rel="noopener noreferrer" class="underline text-blue-700 font-bold">심평원 누리집 직접 조회 ↗</a>), 향후 정부 API가 의원급까지 확대되면 즉시 반영할 예정입니다.</p>
         </section>
         <section class="space-y-2.5">
@@ -1278,7 +1278,7 @@ function renderStaticPage(pageKey) {
         </section>
         <section class="space-y-2.5">
           <h2 class="text-lg font-extrabold text-slate-900">3. 제3자 광고(Google AdSense) 및 쿠키 안내</h2>
-          <p>얼마케어는 무료 서비스 운영을 위해 향후 Google AdSense 등 제3자 광고 서비스를 게재할 수 있습니다. Google을 포함한 제3자 광고 사업자는 이용자의 이전 웹사이트 방문 기록을 기반으로 맞춤형 광고를 제공하기 위해 쿠키(Cookie)를 사용할 수 있습니다.</p>
+          <p>얼마케어는 무료 서비스 운영을 위해 Google AdSense 등 제3자 광고 및 제휴 서비스를 게재할 수 있습니다. Google을 포함한 제3자 광고 사업자는 이용자의 이전 웹사이트 방문 기록을 기반으로 맞춤형 광고를 제공하기 위해 쿠키(Cookie)를 사용할 수 있습니다.</p>
           <p>이용자는 <a href="https://adssettings.google.com" target="_blank" rel="noopener noreferrer" class="text-blue-600 underline font-semibold">Google 광고 설정</a> 또는 브라우저 쿠키 설정을 통해 언제든지 맞춤형 광고 사용을 거부하거나 쿠키 저장을 차단할 수 있습니다.</p>
         </section>
         <section class="space-y-2.5">
@@ -1991,7 +1991,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
         <a href="/contact" class="hover:text-blue-700 transition">문의·제휴</a>
         <a href="mailto:${CONTACT_EMAIL}" class="text-blue-700 hover:underline font-semibold">${CONTACT_EMAIL}</a>
       </div>
-      <div class="text-xs text-slate-500">© 얼마케어 (ulmacare.com) · 공공저작물 제1유형 출처표시 · 비광고 100% 중립 가격 비교</div>
+      <div class="text-xs text-slate-500">© 얼마케어 (ulmacare.com) · 공공저작물 제1유형 출처표시 · 병원 협찬 없는 중립 가격 비교</div>
     </footer>
   </main>
 
@@ -2085,7 +2085,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
           </ul>
         </div>
         <div class="p-3.5 rounded-xl bg-blue-50 border border-blue-100 text-sm text-blue-900 space-y-1">
-          <div><strong>100% 중립 공식 데이터 (병원급 이상):</strong> 얼마케어는 병원 광고·협찬을 받지 않으며, 심평원 공공 API로 개방된 전국 병원급 이상(종합·전문·치과·한방병원) 753개 <strong class="text-orange-700 font-extrabold">비급여</strong> 진료비를 실시간으로 보여줍니다.</div>
+          <div><strong>병원 광고·순위 협찬 없는 중립 비교 (병원급 이상):</strong> 얼마케어는 특정 병원의 광고·순위 협찬을 일절 받지 않으며, 심평원 공공 API로 개방된 전국 병원급 이상(종합·전문·치과·한방병원) 753개 <strong class="text-orange-700 font-extrabold">비급여</strong> 진료비를 실시간으로 보여줍니다. (무료 운영을 위해 일반 배너·제휴 광고가 게재될 수 있습니다.)</div>
           <div class="text-xs text-slate-600">※ 동네 1차 의원(의원·치과의원)은 현재 심평원 API 미개방 대상으로, 향후 정부 확대 시 즉시 반영됩니다.</div>
         </div>
       </div>
@@ -3766,7 +3766,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
 </html>`;
 }
 
-const CACHE_VERSION = 'v6.9';
+const CACHE_VERSION = 'v7.0';
 let memMetaCache = { data: null, ts: 0 };
 const memSgguCache = new Map();
 async function getSgguListCached(db, sidoCd) {
