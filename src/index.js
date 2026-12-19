@@ -1042,6 +1042,7 @@ function renderGuidesIndexPage() {
     body .bg-amber-50 { background-color: #FAF4E6 !important; }
     body .bg-orange-100 { background-color: #FCEAD8 !important; }
   </style>
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6008701476772396" crossorigin="anonymous"></script>
 </head>
 <body class="min-h-screen flex flex-col">
   <header class="sticky top-0 z-30 bg-gradient-to-r from-blue-800 via-blue-700 to-indigo-800 border-b border-sky-300/30 shadow-md">
@@ -1142,6 +1143,7 @@ function renderGuideArticlePage(slug) {
     body .bg-amber-50 { background-color: #FAF4E6 !important; }
     body .bg-orange-100 { background-color: #FCEAD8 !important; }
   </style>
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6008701476772396" crossorigin="anonymous"></script>
 </head>
 <body class="min-h-screen flex flex-col">
   <header class="sticky top-0 z-30 bg-gradient-to-r from-blue-800 via-blue-700 to-indigo-800 border-b border-sky-300/30 shadow-md">
@@ -1380,6 +1382,7 @@ function renderStaticPage(pageKey) {
     body .bg-amber-50 { background-color: #FAF4E6 !important; }
     body .bg-orange-100 { background-color: #FCEAD8 !important; }
   </style>
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6008701476772396" crossorigin="anonymous"></script>
 </head>
 <body class="min-h-screen flex flex-col">
   <header class="sticky top-0 z-30 bg-gradient-to-r from-blue-800 via-blue-700 to-indigo-800 border-b border-sky-300/30 shadow-md">
@@ -1624,6 +1627,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
     body .bg-amber-50 { background-color: #FAF4E6 !important; }
     body .bg-orange-100 { background-color: #FCEAD8 !important; }
   </style>
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6008701476772396" crossorigin="anonymous"></script>
 </head>
 <body class="min-h-screen pb-32">
 
@@ -3766,7 +3770,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
 </html>`;
 }
 
-const CACHE_VERSION = 'v7.0';
+const CACHE_VERSION = 'v7.1';
 let memMetaCache = { data: null, ts: 0 };
 const memSgguCache = new Map();
 async function getSgguListCached(db, sidoCd) {
@@ -3842,6 +3846,7 @@ export default {
     if (path === '/icon.svg') return new Response(ICON_SVG, { headers: { 'content-type': 'image/svg+xml' } });
     if (path === '/sw.js') return new Response(SW_JS, { headers: { 'content-type': 'application/javascript; charset=utf-8' } });
     if (path === '/robots.txt') return new Response('User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: https://ulmacare.com/sitemap.xml\n', { headers: { 'content-type': 'text/plain; charset=utf-8' } });
+    if (path === '/ads.txt') return new Response('google.com, pub-6008701476772396, DIRECT, f08c47fec0942fa0\n', { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
 
     if (path === '/about' || path === '/privacy' || path === '/terms' || path === '/contact') {
       const html = renderStaticPage(path.slice(1));
