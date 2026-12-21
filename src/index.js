@@ -1633,6 +1633,10 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       background: linear-gradient(90deg, #c2410c 0%, #be123c 100%) !important;
     }
     .sticky-cta-enter { animation: ulmaStickySlideUp 0.22s ease-out; }
+    body .search-panel-frame {
+      border: 2.5px solid #2563eb !important;
+      box-shadow: 0 8px 24px -6px rgba(37, 99, 235, 0.22), 0 0 0 4px rgba(59, 130, 246, 0.10) !important;
+    }
     body .step2-nudge-ring {
       padding: 0.65rem;
       border: 2px solid #f97316 !important;
@@ -1722,7 +1726,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
   <main class="max-w-4xl mx-auto px-3 sm:px-4 -mt-5 relative z-10 space-y-2">
 
     <!-- 1. One-Bar Streamlined Search Box (No confusing ①②③④ numbers!) -->
-    <section class="bg-white rounded-2xl p-2.5 sm:p-4 shadow-lg shadow-slate-900/5 border border-slate-200/80 space-y-2">
+    <section class="search-panel-frame bg-white rounded-2xl p-2.5 sm:p-4 space-y-2">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="grid grid-cols-2 w-full sm:w-auto sm:inline-flex items-center bg-slate-100 p-1 rounded-xl border border-slate-300/80 gap-1" role="tablist" aria-label="검색 방식 선택">
           <button id="modeItemBtn" type="button" role="tab" aria-selected="true"
@@ -2877,7 +2881,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
         median: amts.length ? amts[Math.floor(amts.length / 2)] : 0,
       };
 
-      const regionTitle = (state.sggu === 'ALL' || isFallback) ? (d.sidoName + ' 전체') : (d.sidoName + ' ' + (state.sgguName || ''));
+      const regionTitle = (state.sggu === 'ALL' || (isFallback && d.fallbackScope !== 'sggu')) ? (d.sidoName + ' 전체') : (d.sidoName + ' ' + (state.sgguName || ''));
       let currentItemShort = '';
       if (d.isGroupAll) {
         currentItemShort = (matchedTab ? matchedTab.label : shortCat) + ' 전체';
@@ -2976,9 +2980,12 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
 
         let noticeHtml = '';
         if (isFallback) {
+          const fbScopePrefix = (d.fallbackScope === 'sggu' && searchedSggu !== 'ALL')
+            ? (queriedRegion + ' 전체')
+            : (d.sidoName + ' 전체');
           const fbTargetTxt = d.fallbackCatLabel
-            ? (d.sidoName + ' 전체 ' + d.fallbackCatLabel + ' ' + baseHospitals.length + '곳')
-            : (d.sidoName + ' 전체 ' + baseHospitals.length + '곳');
+            ? (fbScopePrefix + ' ' + d.fallbackCatLabel + ' ' + baseHospitals.length + '곳')
+            : (fbScopePrefix + ' ' + baseHospitals.length + '곳');
           const sidoBtnHtml = searchedSggu !== 'ALL'
             ? '<button type="button" id="expandToSidoBtn" class="px-3 py-1.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-extrabold text-xs shrink-0 whitespace-nowrap shadow-sm">' + d.sidoName + ' 전체로 전환</button>'
             : '';
@@ -3867,7 +3874,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
 </html>`;
 }
 
-const CACHE_VERSION = 'v7.8';
+const CACHE_VERSION = 'v7.9';
 let memMetaCache = { data: null, ts: 0 };
 const memSgguCache = new Map();
 async function getSgguListCached(db, sidoCd) {
@@ -4285,6 +4292,7 @@ export default {
       let source = 'cache';
       let apiError = '';
       let fallbackUsed = false;
+      let fallbackScope = '';
       let fallbackCatLabel = '';
       let isGroupAllFallback = false;
 
@@ -4293,18 +4301,23 @@ export default {
          WHERE p.npay_cd = ? AND h.sido_cd = ?
          ORDER BY p.cur_amt ASC LIMIT 500`;
 
-      const queryParentTabFallback = async () => {
+      const queryParentTabFallback = async (targetSggu = '') => {
         const parentTab = POPULAR_TABS.find((t) => (t.quickOptions || []).some((q) => q.code === itemCd));
         if (!parentTab || !parentTab.quickOptions || !parentTab.quickOptions.length) return null;
         const codes = parentTab.quickOptions.map((q) => q.code);
         const labelByCode = Object.fromEntries(parentTab.quickOptions.map((q) => [q.code, q.label]));
         const ph = codes.map(() => '?').join(',');
-        const catRows = (await env.DB.prepare(
-          `SELECT h.ykiho, h.yadm_nm, h.cl_cd_nm, h.sido_cd, h.sido_nm, h.sggu_cd, h.sggu_nm, p.npay_cd, p.cur_amt, p.yadm_npay_nm
-           FROM prices p JOIN hospitals h ON p.ykiho = h.ykiho
-           WHERE p.npay_cd IN (${ph}) AND h.sido_cd = ? AND p.cur_amt > 0
-           ORDER BY p.cur_amt ASC LIMIT 400`
-        ).bind(...codes, sidoObj.cd).all()).results || [];
+        const sql = targetSggu
+          ? `SELECT h.ykiho, h.yadm_nm, h.cl_cd_nm, h.sido_cd, h.sido_nm, h.sggu_cd, h.sggu_nm, p.npay_cd, p.cur_amt, p.yadm_npay_nm
+             FROM prices p JOIN hospitals h ON p.ykiho = h.ykiho
+             WHERE p.npay_cd IN (${ph}) AND h.sido_cd = ? AND h.sggu_cd = ? AND p.cur_amt > 0
+             ORDER BY p.cur_amt ASC LIMIT 300`
+          : `SELECT h.ykiho, h.yadm_nm, h.cl_cd_nm, h.sido_cd, h.sido_nm, h.sggu_cd, h.sggu_nm, p.npay_cd, p.cur_amt, p.yadm_npay_nm
+             FROM prices p JOIN hospitals h ON p.ykiho = h.ykiho
+             WHERE p.npay_cd IN (${ph}) AND h.sido_cd = ? AND p.cur_amt > 0
+             ORDER BY p.cur_amt ASC LIMIT 400`;
+        const binds = targetSggu ? [...codes, sidoObj.cd, targetSggu] : [...codes, sidoObj.cd];
+        const catRows = (await env.DB.prepare(sql).bind(...binds).all()).results || [];
         if (!catRows.length) return null;
         return {
           label: parentTab.label,
@@ -4321,28 +4334,40 @@ export default {
            ORDER BY p.cur_amt ASC LIMIT 300`
         ).bind(itemCd, sidoObj.cd, cleanSggu).all();
 
-        // DB 우선 2단계 즉시 폴백: 1) 시·도 전체 동일 세부항목 -> 2) 시·도 전체 상위 카테고리(MRI/임플란트 등)
+        // DB 우선 3단계 즉시 폴백: 1) 선택한 구 전체 상위 카테고리 -> 2) 시·도 전체 동일 항목 -> 3) 시·도 전체 상위 카테고리
         if (!hospRes.results || hospRes.results.length === 0) {
-          let sidoRes = await env.DB.prepare(sidoQuerySql).bind(itemCd, sidoObj.cd).all();
-          if (sidoRes.results && sidoRes.results.length > 0) {
-            hospRes = sidoRes;
+          const sgguCatFb = await queryParentTabFallback(cleanSggu);
+          if (sgguCatFb) {
+            hospRes = { results: sgguCatFb.rows };
             fallbackUsed = true;
+            fallbackScope = 'sggu';
+            fallbackCatLabel = sgguCatFb.label;
+            isGroupAllFallback = true;
           } else {
-            const catFb = await queryParentTabFallback();
-            if (catFb) {
-              hospRes = { results: catFb.rows };
+            let sidoRes = await env.DB.prepare(sidoQuerySql).bind(itemCd, sidoObj.cd).all();
+            if (sidoRes.results && sidoRes.results.length > 0) {
+              hospRes = sidoRes;
               fallbackUsed = true;
-              fallbackCatLabel = catFb.label;
-              isGroupAllFallback = true;
+              fallbackScope = 'sido';
             } else {
-              const fbLive = await fetchAndCachePricesOnDemand(env, sidoObj.cd, itemCd, '', '', true);
-              source = fbLive.source;
-              apiError = fbLive.error || '';
-              if (fbLive.fetched > 0) {
-                sidoRes = await env.DB.prepare(sidoQuerySql).bind(itemCd, sidoObj.cd).all();
-                if (sidoRes.results && sidoRes.results.length > 0) {
-                  hospRes = sidoRes;
-                  fallbackUsed = true;
+              const catFb = await queryParentTabFallback('');
+              if (catFb) {
+                hospRes = { results: catFb.rows };
+                fallbackUsed = true;
+                fallbackScope = 'sido';
+                fallbackCatLabel = catFb.label;
+                isGroupAllFallback = true;
+              } else {
+                const fbLive = await fetchAndCachePricesOnDemand(env, sidoObj.cd, itemCd, '', '', true);
+                source = fbLive.source;
+                apiError = fbLive.error || '';
+                if (fbLive.fetched > 0) {
+                  sidoRes = await env.DB.prepare(sidoQuerySql).bind(itemCd, sidoObj.cd).all();
+                  if (sidoRes.results && sidoRes.results.length > 0) {
+                    hospRes = sidoRes;
+                    fallbackUsed = true;
+                    fallbackScope = 'sido';
+                  }
                 }
               }
             }
@@ -4351,10 +4376,11 @@ export default {
       } else {
         hospRes = await env.DB.prepare(sidoQuerySql).bind(itemCd, sidoObj.cd).all();
         if (!hospRes.results || hospRes.results.length === 0) {
-          const catFb = await queryParentTabFallback();
+          const catFb = await queryParentTabFallback('');
           if (catFb) {
             hospRes = { results: catFb.rows };
             fallbackUsed = true;
+            fallbackScope = 'sido';
             fallbackCatLabel = catFb.label;
             isGroupAllFallback = true;
           } else {
@@ -4380,6 +4406,7 @@ export default {
         source,
         apiError,
         fallbackUsed,
+        fallbackScope,
         fallbackCatLabel,
         isGroupAll: isGroupAllFallback,
         sidoCd: sidoObj.cd,
