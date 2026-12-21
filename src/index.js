@@ -1892,19 +1892,19 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       </section>
 
       <section id="statsCard" class="lg:col-span-7 bg-white rounded-2xl px-3 py-2 sm:p-3.5 shadow-sm border border-slate-200/80 space-y-1.5">
-        <div class="flex items-center justify-between gap-2">
-          <div class="min-w-0">
-            <h2 id="statsTitle" class="text-sm sm:text-base font-extrabold text-slate-900 truncate">시세 분포</h2>
-            <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 mt-0.5">
+        <div class="space-y-1">
+          <h2 id="statsTitle" class="text-[13.5px] sm:text-base font-extrabold text-slate-900 leading-snug break-keep">시세 분포</h2>
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11.5px] sm:text-xs text-slate-500 min-w-0">
               <span id="statsSubtitle"></span>
               <span id="priceSpread" class="font-extrabold text-rose-600 tabular-nums whitespace-nowrap">-</span>
             </div>
+            <button id="shareResultBtn" type="button" title="핵심 시세 요약과 링크 복사"
+              class="h-7 sm:h-8 px-2 sm:px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white shadow-sm text-[11px] sm:text-xs font-extrabold flex items-center gap-1 shrink-0 whitespace-nowrap transition">
+              <i data-lucide="link-2" class="w-3 h-3"></i>
+              <span>링크 복사</span>
+            </button>
           </div>
-          <button id="shareResultBtn" type="button" title="핵심 시세 요약과 링크 복사"
-            class="h-8 sm:h-9 px-3 sm:px-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-sm text-xs sm:text-sm font-extrabold flex items-center gap-1.5 shrink-0 whitespace-nowrap transition">
-            <i data-lucide="link-2" class="w-3.5 h-3.5"></i>
-            <span>링크 복사</span>
-          </button>
         </div>
         <div class="pt-4">
           <div class="relative h-2 rounded-full bg-gradient-to-r from-emerald-400 via-amber-400 to-rose-500">
@@ -3872,7 +3872,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
 </html>`;
 }
 
-const CACHE_VERSION = 'v8.0';
+const CACHE_VERSION = 'v8.1';
 let memMetaCache = { data: null, ts: 0 };
 const memSgguCache = new Map();
 async function getSgguListCached(db, sidoCd) {
