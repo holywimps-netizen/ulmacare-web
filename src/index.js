@@ -42,8 +42,6 @@ const DEPT_LIST = [
   { id: 'eye', label: '👁️ 안과 (백내장·시력교정)', defaultCode: '2Z9610001' },
   { id: 'room_doc', label: '🏥 입원(1인실) · 진단서', defaultCode: 'ABZ010001' },
   { id: 'oriental', label: '🌿 한의원 (추나·약침)', defaultCode: '407100000' },
-  { id: 'obgyn', label: '🤰 산부인과 · 여성 · 난임', defaultCode: 'RZ5650000' },
-  { id: 'surgery_etc', label: '📋 기타 수술 · 치료재료', defaultCode: '1Z9230003' },
 ];
 
 // 인기 6대 카테고리별 일반인 쉬운 대표 옵션 칩 (실제 심평원 말단 코드 검증 완료)
@@ -170,7 +168,7 @@ const POPULAR_TABS = [
 const PREWARM_ITEMS = [
   'MX1220000', 'HE1130000', 'HE1110000', 'UB0010051', '3Z5200303', '3Z5201118', 'EB4410000',
   'ABZ010001', 'ABZ020001', '2Z9610001', '407100000', '490100000', 'SZ0840000', 'MY1420000',
-  'RZ5650000', '1Z9230003', 'PDZ010000',
+  'PDZ010000',
 ];
 const PREWARM_SIDOS = [
   '110000', '310000', '210000', '220000', '230000', '250000', '240000',
@@ -1723,7 +1721,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
     </div>
   </section>
 
-  <main class="max-w-4xl mx-auto px-3 sm:px-4 -mt-5 relative z-10 space-y-2">
+  <main class="max-w-4xl mx-auto px-3 sm:px-4 -mt-5 relative z-10 space-y-4 sm:space-y-5">
 
     <!-- 1. One-Bar Streamlined Search Box (No confusing ①②③④ numbers!) -->
     <section class="search-panel-frame bg-white rounded-2xl p-2.5 sm:p-4 space-y-2">
@@ -1866,9 +1864,9 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
     </section>
 
     <!-- Item Comparison Results Container (Visible in Item Mode) -->
-    <div id="itemResultsContainer" class="space-y-2">
+    <div id="itemResultsContainer" class="space-y-3.5 sm:space-y-4">
     <!-- 2. Collapsible AI Plain Explanation + Compact Price Distribution -->
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-2">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
       <section class="lg:col-span-5 bg-gradient-to-br from-blue-50 via-indigo-50/60 to-white rounded-2xl px-3 py-2 sm:p-3.5 border border-blue-100 shadow-sm flex flex-col justify-center">
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
@@ -1986,7 +1984,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
         </div>
       </div>
 
-      <div id="hospitalList" class="grid grid-cols-1 md:grid-cols-2 gap-2">
+      <div id="hospitalList" class="grid grid-cols-1 md:grid-cols-2 gap-2.5 sm:gap-3">
         <div class="md:col-span-2 bg-white rounded-2xl p-8 text-center border border-slate-200 text-base text-slate-600">데이터를 불러오는 중...</div>
       </div>
 
@@ -3874,7 +3872,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
 </html>`;
 }
 
-const CACHE_VERSION = 'v7.9';
+const CACHE_VERSION = 'v8.0';
 let memMetaCache = { data: null, ts: 0 };
 const memSgguCache = new Map();
 async function getSgguListCached(db, sidoCd) {
