@@ -1692,9 +1692,9 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
   </header>
 
   <!-- Hero Banner (Balanced, compact mobile proportion so search box & chips sit higher) -->
-  <section class="relative overflow-hidden bg-gradient-to-b from-slate-950 via-blue-950 to-blue-900 text-white pt-6 pb-10 sm:pt-8 sm:pb-12 px-5 sm:px-4">
+  <section class="relative overflow-hidden bg-gradient-to-b from-slate-950 via-blue-950 to-blue-900 text-white pt-3 pb-7 sm:pt-6 sm:pb-10 px-4">
     <div class="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-blue-500/20 blur-3xl"></div>
-    <div class="relative max-w-4xl mx-auto space-y-4 sm:text-center">
+    <div class="relative max-w-4xl mx-auto space-y-2 sm:space-y-3 sm:text-center">
       <div class="flex flex-wrap items-center sm:justify-center gap-2">
         <span class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs sm:text-sm font-semibold text-sky-200">
           <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
@@ -1705,10 +1705,10 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
         </span>
       </div>
 
-      <div class="space-y-3 sm:space-y-3.5">
-        <h1 class="text-[20px] sm:text-[28px] font-extrabold tracking-tight leading-[1.5] sm:leading-[1.45] text-white break-keep">
+      <div class="space-y-1.5 sm:space-y-2.5">
+        <h1 class="text-[18px] sm:text-[26px] font-extrabold tracking-tight leading-[1.35] sm:leading-[1.4] text-white break-keep">
           <span class="block">같은 치료, 병원마다 왜 <span class="text-sky-300">수십만 원</span> 차이일까?</span>
-          <span class="block mt-1.5">
+          <span class="block mt-0.5 sm:mt-1">
             <span class="text-amber-300 font-black underline decoration-amber-400/80 decoration-2 underline-offset-4">비급여</span> <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-300 to-emerald-300">진료비</span>, 10초 만에 비교하세요
           </span>
         </h1>
@@ -1719,10 +1719,10 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
     </div>
   </section>
 
-  <main class="max-w-4xl mx-auto px-4 -mt-6 relative z-10 space-y-3">
+  <main class="max-w-4xl mx-auto px-3 sm:px-4 -mt-5 relative z-10 space-y-2">
 
     <!-- 1. One-Bar Streamlined Search Box (No confusing ①②③④ numbers!) -->
-    <section class="bg-white rounded-2xl p-3.5 sm:p-5 shadow-lg shadow-slate-900/5 border border-slate-200/80 space-y-3">
+    <section class="bg-white rounded-2xl p-2.5 sm:p-4 shadow-lg shadow-slate-900/5 border border-slate-200/80 space-y-2">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="grid grid-cols-2 w-full sm:w-auto sm:inline-flex items-center bg-slate-100 p-1 rounded-xl border border-slate-300/80 gap-1" role="tablist" aria-label="검색 방식 선택">
           <button id="modeItemBtn" type="button" role="tab" aria-selected="true"
@@ -1734,7 +1734,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
             🏥 병원 이름 검색
           </button>
         </div>
-        <span id="cacheStatusBadge" class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full">
+        <span id="cacheStatusBadge" class="hidden sm:inline-flex text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full">
           심평원 공식 자료 · 실시간 조회
         </span>
       </div>
@@ -1768,7 +1768,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       </div>
 
       <!-- Mode A: Top-Down 4-Step Search Funnel (Region -> Category/Sub -> Optional Keyword -> Final Search Button) -->
-      <div id="itemModeBox" class="space-y-3">
+      <div id="itemModeBox" class="space-y-2">
         <!-- Step 1: Region First (Highest Priority) -->
         <div class="space-y-1.5">
           <div class="text-xs font-extrabold text-slate-500 flex items-center gap-1.5">
@@ -1777,23 +1777,23 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
           </div>
           <div class="grid grid-cols-2 gap-2">
             <select id="sidoSelect" aria-label="시·도 선택"
-              class="h-11 px-3 rounded-xl bg-slate-50 border border-slate-300 text-sm sm:text-base font-bold text-slate-900 focus:outline-none focus:border-blue-500"></select>
+              class="h-9 sm:h-10 px-2.5 sm:px-3 rounded-xl bg-slate-50 border border-slate-300 text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:border-blue-500"></select>
             <select id="sgguSelect" aria-label="시·군·구 선택"
-              class="h-11 px-3 rounded-xl bg-slate-50 border border-slate-300 text-sm sm:text-base font-bold text-slate-800 focus:outline-none focus:border-blue-500">
+              class="h-9 sm:h-10 px-2.5 sm:px-3 rounded-xl bg-slate-50 border border-slate-300 text-xs sm:text-sm font-bold text-slate-800 focus:outline-none focus:border-blue-500">
               <option value="ALL">시·군·구 전체</option>
             </select>
           </div>
         </div>
 
         <!-- Step 2: Category & Sub-Option Selection -->
-        <div id="step2ItemSection" class="space-y-2 rounded-2xl transition-all">
+        <div id="step2ItemSection" class="space-y-1.5 rounded-2xl transition-all">
           <div class="text-xs font-extrabold text-slate-500 flex flex-wrap items-center gap-1.5">
             <span class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-slate-900 text-white text-[10px]">2</span>
             <span>진료 항목 선택</span>
             <span id="step2NudgeBadge" class="hidden px-2 py-0.5 rounded-full bg-orange-500 text-white text-[11px] font-extrabold">다음 단계 · 항목 선택</span>
           </div>
-          <div id="popularChips" class="flex flex-wrap gap-1.5 sm:gap-2"></div>
-          <div id="quickOptionsWrap" class="hidden rounded-xl bg-slate-50 border border-slate-200/90 px-3 py-2 space-y-1.5">
+          <div id="popularChips" class="flex flex-wrap gap-1 sm:gap-1.5"></div>
+          <div id="quickOptionsWrap" class="hidden rounded-xl bg-slate-50 border border-slate-200/90 px-2.5 py-1.5 space-y-1">
             <div class="flex items-center gap-1.5 text-xs font-extrabold text-blue-700">
               <span class="inline-flex items-center justify-center w-4 h-4 rounded bg-blue-100 text-blue-700 text-[11px]">↳</span>
               <span id="quickOptionsTitle">세부 종류 선택</span>
@@ -1805,7 +1805,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
         <!-- Step 4: Final Confirm & Search CTA Button -->
         <div class="pt-1">
           <button id="runFinalSearchBtn" type="button"
-            class="w-full min-h-[48px] px-3.5 sm:px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] disabled:opacity-90 disabled:cursor-wait text-white shadow-md flex items-center justify-center gap-2 transition-all">
+            class="w-full min-h-[42px] sm:min-h-[46px] px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] disabled:opacity-90 disabled:cursor-wait text-white shadow-md flex items-center justify-center gap-2 transition-all">
             <span id="runFinalSearchIdle" class="flex items-center justify-center gap-2 min-w-0 w-full">
               <span class="inline-flex items-center gap-1.5 text-[15px] sm:text-base font-extrabold shrink-0 whitespace-nowrap">
                 <i data-lucide="search" class="w-4 h-4 sm:w-5 sm:h-5 shrink-0"></i>
@@ -1862,10 +1862,10 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
     </section>
 
     <!-- Item Comparison Results Container (Visible in Item Mode) -->
-    <div id="itemResultsContainer" class="space-y-3">
+    <div id="itemResultsContainer" class="space-y-2">
     <!-- 2. Collapsible AI Plain Explanation + Compact Price Distribution -->
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
-      <section class="lg:col-span-5 bg-gradient-to-br from-blue-50 via-indigo-50/60 to-white rounded-2xl p-3 sm:p-4 border border-blue-100 shadow-sm flex flex-col justify-center">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-2">
+      <section class="lg:col-span-5 bg-gradient-to-br from-blue-50 via-indigo-50/60 to-white rounded-2xl px-3 py-2 sm:p-3.5 border border-blue-100 shadow-sm flex flex-col justify-center">
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
             <div class="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0">
@@ -1889,7 +1889,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
         </div>
       </section>
 
-      <section id="statsCard" class="lg:col-span-7 bg-white rounded-2xl p-3 sm:p-4 shadow-sm border border-slate-200/80 space-y-2.5">
+      <section id="statsCard" class="lg:col-span-7 bg-white rounded-2xl px-3 py-2 sm:p-3.5 shadow-sm border border-slate-200/80 space-y-1.5">
         <div class="flex items-center justify-between gap-2">
           <div class="min-w-0">
             <h2 id="statsTitle" class="text-sm sm:text-base font-extrabold text-slate-900 truncate">시세 분포</h2>
@@ -1904,14 +1904,14 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
             <span>링크 복사</span>
           </button>
         </div>
-        <div class="pt-5">
-          <div class="relative h-2.5 rounded-full bg-gradient-to-r from-emerald-400 via-amber-400 to-rose-500">
+        <div class="pt-4">
+          <div class="relative h-2 rounded-full bg-gradient-to-r from-emerald-400 via-amber-400 to-rose-500">
             <div id="avgMarker" class="absolute -top-6 -translate-x-1/2 flex flex-col items-center transition-all" style="left:50%">
               <span id="avgMarkerLabel" class="text-[11px] font-bold bg-slate-900 text-white px-2 py-0.5 rounded-full whitespace-nowrap tabular-nums">평균 -</span>
               <div class="w-0.5 h-2.5 bg-slate-900"></div>
             </div>
           </div>
-          <div class="grid grid-cols-3 text-xs sm:text-sm mt-2">
+          <div class="grid grid-cols-3 text-xs sm:text-sm mt-1">
             <div><span class="text-slate-500">최저 </span><span id="minPriceVal" class="font-extrabold text-emerald-700 tabular-nums whitespace-nowrap">-</span></div>
             <div class="text-center"><span class="text-slate-500">중간 </span><span id="medianPriceVal" class="font-bold text-slate-800 tabular-nums whitespace-nowrap">-</span></div>
             <div class="text-right"><span class="text-slate-500">최고 </span><span id="maxPriceVal" class="font-extrabold text-rose-600 tabular-nums whitespace-nowrap">-</span></div>
@@ -1921,7 +1921,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
     </div>
 
     <!-- 3. Collapsible 1-Line Total Treatment Cost Calculator (Opens on tap so hospital list appears fast!) -->
-    <section class="bg-slate-900 text-white rounded-2xl p-3 sm:p-4 shadow-md">
+    <section class="bg-slate-900 text-white rounded-2xl px-3 py-2 sm:p-3 shadow-md">
       <div class="flex items-center justify-between gap-2">
         <div class="min-w-0 flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
           <span class="text-xs sm:text-sm font-extrabold text-slate-200">총치료비 계산기</span>
@@ -2553,11 +2553,11 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       const el = document.getElementById('popularChips');
       const chipsHtml = POPULAR_TABS.map((c) => {
         const active = state.activeCatSlug === c.slug;
-        return '<button type="button" data-cat="' + c.slug + '" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold border transition ' +
+        return '<button type="button" data-cat="' + c.slug + '" class="px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-xl text-xs sm:text-sm font-bold border transition ' +
           (active ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-slate-50 text-slate-800 border-slate-300 hover:bg-slate-100') + '">' +
           c.label + '</button>';
       }).join('');
-      const deptToggleHtml = '<button type="button" id="toggleDeptPickerBtn" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100 transition">' +
+      const deptToggleHtml = '<button type="button" id="toggleDeptPickerBtn" class="px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-xl text-xs sm:text-sm font-extrabold border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100 transition">' +
         '📂 전체 진료과 찾기 (' + (state.meta?.items?.length || 753) + ') ↗</button>';
       el.innerHTML = chipsHtml + deptToggleHtml;
 
@@ -2975,12 +2975,18 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
           : '';
 
         let noticeHtml = '';
-        if (isFallback && searchedSggu !== 'ALL') {
-          noticeHtml = '<div class="md:col-span-2 bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 text-xs sm:text-sm">' +
-            '<span class="text-amber-950 break-keep">📍 <strong>' + queriedRegion + ' · ' + queriedItem + '</strong> 공개된 병원급(종합·치과·전문병원)이 없어 <strong>' + d.sidoName + ' 전체 ' + baseHospitals.length + '곳</strong>을 대신 보여드려요.</span>' +
+        if (isFallback) {
+          const fbTargetTxt = d.fallbackCatLabel
+            ? (d.sidoName + ' 전체 ' + d.fallbackCatLabel + ' ' + baseHospitals.length + '곳')
+            : (d.sidoName + ' 전체 ' + baseHospitals.length + '곳');
+          const sidoBtnHtml = searchedSggu !== 'ALL'
+            ? '<button type="button" id="expandToSidoBtn" class="px-3 py-1.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-extrabold text-xs shrink-0 whitespace-nowrap shadow-sm">' + d.sidoName + ' 전체로 전환</button>'
+            : '';
+          noticeHtml = '<div class="md:col-span-2 bg-orange-50 border-2 border-orange-500 rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs sm:text-sm">' +
+            '<span class="text-slate-900 font-bold leading-relaxed break-keep"><span class="inline-block px-2 py-0.5 rounded-md bg-orange-600 text-white font-extrabold text-[11px] mr-1.5 align-middle">안내</span><strong class="text-rose-700 font-extrabold">' + queriedRegion + ' · ' + queriedItem + '</strong> 공개된 병원급이 없어 <strong class="text-orange-700 font-extrabold underline decoration-orange-400 decoration-2 underline-offset-2">' + fbTargetTxt + '</strong>을 대신 보여드려요.</span>' +
             '<div class="flex flex-wrap items-center gap-2 shrink-0">' +
               allViewBtnAmber +
-              '<button type="button" id="expandToSidoBtn" class="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shrink-0 whitespace-nowrap">' + d.sidoName + ' 전체로 전환</button>' +
+              sidoBtnHtml +
             '</div>' +
           '</div>';
         } else if (searchedSggu !== 'ALL' && baseHospitals.length < 3 && (d.totalSidoCount || 0) > baseHospitals.length) {
@@ -3020,7 +3026,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
           const subTagHtml = (d.isGroupAll && h.item_short_label)
             ? '<span class="text-[11px] font-bold text-violet-800 bg-violet-100 px-1.5 py-0.5 rounded whitespace-nowrap shrink-0">' + h.item_short_label + '</span>'
             : '';
-          return '<article class="bg-white rounded-2xl px-3 py-2 sm:px-3.5 sm:py-2.5 shadow-sm border ' + (isCompared ? 'border-blue-500 ring-2 ring-blue-500/15' : 'border-slate-200/90') + ' flex flex-col justify-between gap-1.5">' +
+          return '<article class="bg-white rounded-2xl px-2.5 py-1.5 sm:px-3.5 sm:py-2 shadow-sm border ' + (isCompared ? 'border-blue-500 ring-2 ring-blue-500/15' : 'border-slate-200/90') + ' flex flex-col justify-between gap-1">' +
             '<div class="flex items-center justify-between gap-2">' +
               '<div class="flex items-center gap-1.5 min-w-0">' +
                 '<span class="text-[11px] font-bold px-2 py-0.5 rounded-full border shrink-0 ' + badgeStyle + '">' + badgeText + '</span>' +
@@ -3861,7 +3867,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
 </html>`;
 }
 
-const CACHE_VERSION = 'v7.6';
+const CACHE_VERSION = 'v7.8';
 let memMetaCache = { data: null, ts: 0 };
 const memSgguCache = new Map();
 async function getSgguListCached(db, sidoCd) {
@@ -4279,11 +4285,32 @@ export default {
       let source = 'cache';
       let apiError = '';
       let fallbackUsed = false;
+      let fallbackCatLabel = '';
+      let isGroupAllFallback = false;
 
       const sidoQuerySql = `SELECT h.ykiho, h.yadm_nm, h.cl_cd_nm, h.sido_cd, h.sido_nm, h.sggu_cd, h.sggu_nm, p.cur_amt, p.yadm_npay_nm
          FROM prices p JOIN hospitals h ON p.ykiho = h.ykiho
          WHERE p.npay_cd = ? AND h.sido_cd = ?
          ORDER BY p.cur_amt ASC LIMIT 500`;
+
+      const queryParentTabFallback = async () => {
+        const parentTab = POPULAR_TABS.find((t) => (t.quickOptions || []).some((q) => q.code === itemCd));
+        if (!parentTab || !parentTab.quickOptions || !parentTab.quickOptions.length) return null;
+        const codes = parentTab.quickOptions.map((q) => q.code);
+        const labelByCode = Object.fromEntries(parentTab.quickOptions.map((q) => [q.code, q.label]));
+        const ph = codes.map(() => '?').join(',');
+        const catRows = (await env.DB.prepare(
+          `SELECT h.ykiho, h.yadm_nm, h.cl_cd_nm, h.sido_cd, h.sido_nm, h.sggu_cd, h.sggu_nm, p.npay_cd, p.cur_amt, p.yadm_npay_nm
+           FROM prices p JOIN hospitals h ON p.ykiho = h.ykiho
+           WHERE p.npay_cd IN (${ph}) AND h.sido_cd = ? AND p.cur_amt > 0
+           ORDER BY p.cur_amt ASC LIMIT 400`
+        ).bind(...codes, sidoObj.cd).all()).results || [];
+        if (!catRows.length) return null;
+        return {
+          label: parentTab.label,
+          rows: catRows.map((r) => ({ ...r, item_short_label: labelByCode[r.npay_cd] || '' })),
+        };
+      };
 
       let hospRes;
       if (cleanSggu) {
@@ -4294,30 +4321,49 @@ export default {
            ORDER BY p.cur_amt ASC LIMIT 300`
         ).bind(itemCd, sidoObj.cd, cleanSggu).all();
 
-        // DB 우선 즉시 폴백: 선택한 구에 공개 병원급 자료가 없으면 느린 외부 API를 기다리지 않고 시·도 전체 자료를 즉시 안내
+        // DB 우선 2단계 즉시 폴백: 1) 시·도 전체 동일 세부항목 -> 2) 시·도 전체 상위 카테고리(MRI/임플란트 등)
         if (!hospRes.results || hospRes.results.length === 0) {
           let sidoRes = await env.DB.prepare(sidoQuerySql).bind(itemCd, sidoObj.cd).all();
-          if (!sidoRes.results || sidoRes.results.length === 0) {
-            const fbLive = await fetchAndCachePricesOnDemand(env, sidoObj.cd, itemCd, '', '', true);
-            source = fbLive.source;
-            apiError = fbLive.error || '';
-            if (fbLive.fetched > 0) {
-              sidoRes = await env.DB.prepare(sidoQuerySql).bind(itemCd, sidoObj.cd).all();
-            }
-          }
           if (sidoRes.results && sidoRes.results.length > 0) {
             hospRes = sidoRes;
             fallbackUsed = true;
+          } else {
+            const catFb = await queryParentTabFallback();
+            if (catFb) {
+              hospRes = { results: catFb.rows };
+              fallbackUsed = true;
+              fallbackCatLabel = catFb.label;
+              isGroupAllFallback = true;
+            } else {
+              const fbLive = await fetchAndCachePricesOnDemand(env, sidoObj.cd, itemCd, '', '', true);
+              source = fbLive.source;
+              apiError = fbLive.error || '';
+              if (fbLive.fetched > 0) {
+                sidoRes = await env.DB.prepare(sidoQuerySql).bind(itemCd, sidoObj.cd).all();
+                if (sidoRes.results && sidoRes.results.length > 0) {
+                  hospRes = sidoRes;
+                  fallbackUsed = true;
+                }
+              }
+            }
           }
         }
       } else {
         hospRes = await env.DB.prepare(sidoQuerySql).bind(itemCd, sidoObj.cd).all();
         if (!hospRes.results || hospRes.results.length === 0) {
-          const liveRes = await fetchAndCachePricesOnDemand(env, sidoObj.cd, itemCd, '', '', true);
-          source = liveRes.source;
-          apiError = liveRes.error || '';
-          if (liveRes.fetched > 0) {
-            hospRes = await env.DB.prepare(sidoQuerySql).bind(itemCd, sidoObj.cd).all();
+          const catFb = await queryParentTabFallback();
+          if (catFb) {
+            hospRes = { results: catFb.rows };
+            fallbackUsed = true;
+            fallbackCatLabel = catFb.label;
+            isGroupAllFallback = true;
+          } else {
+            const liveRes = await fetchAndCachePricesOnDemand(env, sidoObj.cd, itemCd, '', '', true);
+            source = liveRes.source;
+            apiError = liveRes.error || '';
+            if (liveRes.fetched > 0) {
+              hospRes = await env.DB.prepare(sidoQuerySql).bind(itemCd, sidoObj.cd).all();
+            }
           }
         }
       }
@@ -4334,6 +4380,8 @@ export default {
         source,
         apiError,
         fallbackUsed,
+        fallbackCatLabel,
+        isGroupAll: isGroupAllFallback,
         sidoCd: sidoObj.cd,
         sidoName: sidoObj.nm,
         sgguCd: cleanSggu || 'ALL',
