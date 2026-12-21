@@ -1615,6 +1615,24 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       100% { transform: scale(1); filter: brightness(1); }
     }
     .cta-part-hl { animation: ulmaPartPop 0.34s ease-out; }
+    @keyframes ulmaDirtyPulse {
+      0% { box-shadow: 0 0 0 0 rgba(234, 88, 12, 0.55), 0 10px 20px -5px rgba(225, 29, 72, 0.35); }
+      70% { box-shadow: 0 0 0 10px rgba(234, 88, 12, 0), 0 12px 24px -5px rgba(225, 29, 72, 0.45); }
+      100% { box-shadow: 0 0 0 0 rgba(234, 88, 12, 0), 0 10px 20px -5px rgba(225, 29, 72, 0.35); }
+    }
+    @keyframes ulmaStickySlideUp {
+      from { opacity: 0; transform: translateY(18px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    body .cta-dirty-btn {
+      background: linear-gradient(90deg, #ea580c 0%, #e11d48 100%) !important;
+      color: #ffffff !important;
+      animation: ulmaDirtyPulse 1.8s infinite;
+    }
+    body .cta-dirty-btn:hover {
+      background: linear-gradient(90deg, #c2410c 0%, #be123c 100%) !important;
+    }
+    .sticky-cta-enter { animation: ulmaStickySlideUp 0.22s ease-out; }
     /* v6.1 Eye-Comfort Soft Paper Tone (reduces OLED/LCD glare while preserving clarity) */
     body .bg-white { background-color: #F7F9FB !important; }
     body .bg-slate-50 { background-color: #EFF3F7 !important; }
@@ -1784,18 +1802,18 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
             <span id="runFinalSearchIdle" class="flex items-center justify-center gap-2 min-w-0 w-full">
               <span class="inline-flex items-center gap-1.5 text-[15px] sm:text-base font-extrabold shrink-0 whitespace-nowrap">
                 <i data-lucide="search" class="w-4 h-4 sm:w-5 sm:h-5 shrink-0"></i>
-                <span>조회하기</span>
+                <span id="runFinalSearchActionText">조회하기</span>
               </span>
-              <span class="text-blue-200/70 shrink-0">|</span>
-              <span id="runFinalSearchLabel" class="text-xs sm:text-sm font-semibold text-sky-100 flex flex-wrap items-center justify-center gap-x-1 gap-y-0.5 leading-snug min-w-0">서울 전체 · 병원 비교</span>
+              <span class="text-white/60 shrink-0">|</span>
+              <span id="runFinalSearchLabel" class="text-xs sm:text-sm font-semibold text-white/95 flex flex-wrap items-center justify-center gap-x-1 gap-y-0.5 leading-snug min-w-0">서울 전체 · 병원 비교</span>
             </span>
             <span id="runFinalSearchLoading" class="hidden inline-flex items-center justify-center gap-2 text-[15px] sm:text-base font-extrabold whitespace-nowrap">
               <span class="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
               <span>병원 데이터 조회 중...</span>
             </span>
           </button>
-          <p id="searchDirtyHint" class="hidden text-center text-xs font-bold text-blue-700 mt-1.5">
-            ↑ 위 조건이 변경되었습니다. 버튼을 눌러 병원을 조회해 주세요.
+          <p id="searchDirtyHint" class="hidden text-center text-xs sm:text-sm font-extrabold text-rose-600 mt-2">
+            👆 조건이 바뀌었습니다! 위 주황색 버튼을 눌러 병원 가격을 확인하세요.
           </p>
         </div>
       </div>
@@ -2014,6 +2032,16 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
         <button id="openCompareBtn" type="button" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-sm font-bold text-white">한눈에 비교</button>
       </div>
     </div>
+  </div>
+
+  <!-- Mobile Floating Sticky Search CTA (Visible only when filters changed on mobile) -->
+  <div id="mobileStickySearchBar" class="hidden sm:hidden fixed bottom-3 left-0 right-0 z-40 px-3 sticky-cta-enter">
+    <button id="mobileStickySearchBtn" type="button"
+      class="cta-dirty-btn w-full min-h-[52px] px-4 py-2.5 rounded-2xl shadow-2xl border border-orange-300/70 text-white flex items-center justify-center gap-2 active:scale-[0.98] transition-all">
+      <span class="text-[15px] font-extrabold shrink-0 whitespace-nowrap">👆 눌러서 가격 보기</span>
+      <span class="text-white/60 shrink-0">|</span>
+      <span id="mobileStickySearchLabel" class="text-xs font-bold text-white/95 truncate">서울 전체 · 병원 비교</span>
+    </button>
   </div>
 
   <!-- 3-Step Department Explorer Modal (1. 대분류 진료과 -> 2. 중분류 -> 3. 세부 항목) -->
@@ -3243,8 +3271,11 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
     function updateFinalSearchButton() {
       const lbl = document.getElementById('runFinalSearchLabel');
       const btn = document.getElementById('runFinalSearchBtn');
+      const actionTxt = document.getElementById('runFinalSearchActionText');
       const hint = document.getElementById('searchDirtyHint');
       const resBox = document.getElementById('itemResultsContainer');
+      const stickyBar = document.getElementById('mobileStickySearchBar');
+      const stickyLbl = document.getElementById('mobileStickySearchLabel');
       if (!lbl || !btn) return;
       const parts = getFinalSearchParts();
       const hlPart = state.searchDirty ? (state.lastChangedPart || null) : null;
@@ -3252,7 +3283,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       const renderSeg = (txt, isHl) => {
         if (!txt) return '';
         if (isHl) {
-          return '<span class="cta-part-hl inline-block bg-rose-500 text-white font-extrabold px-1.5 py-0.5 rounded-md shadow-sm">' + escPart(txt) + '</span>';
+          return '<span class="cta-part-hl inline-block bg-white text-rose-600 font-extrabold px-1.5 py-0.5 rounded-md shadow-sm">' + escPart(txt) + '</span>';
         }
         return '<span>' + escPart(txt) + '</span>';
       };
@@ -3262,14 +3293,23 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
         '<span class="opacity-60">·</span>' +
         renderSeg(parts.catNm, hlPart === 'cat') +
         (parts.subNm ? renderSeg(parts.subNm, hlPart === 'sub') : '');
+      const plainSummary = [parts.sidoNm, parts.sgguNm].filter(Boolean).join(' ') + ' · ' + [parts.catNm, parts.subNm].filter(Boolean).join(' ');
+      if (stickyLbl) stickyLbl.textContent = plainSummary;
+      const isHospMode = state.searchMode === 'hospital';
       if (state.searchDirty) {
-        btn.classList.add('ring-4', 'ring-blue-500/30', 'shadow-lg');
+        btn.classList.remove('bg-blue-600', 'hover:bg-blue-700');
+        btn.classList.add('cta-dirty-btn', 'ring-4', 'ring-orange-400/45', 'shadow-xl');
+        if (actionTxt) actionTxt.textContent = '👆 눌러서 가격 보기';
         if (hint) hint.classList.remove('hidden');
         if (resBox) resBox.classList.add('opacity-55', 'transition-opacity');
+        if (stickyBar) stickyBar.classList.toggle('hidden', isHospMode);
       } else {
-        btn.classList.remove('ring-4', 'ring-blue-500/30', 'shadow-lg');
+        btn.classList.remove('cta-dirty-btn', 'ring-4', 'ring-orange-400/45', 'shadow-xl');
+        btn.classList.add('bg-blue-600', 'hover:bg-blue-700');
+        if (actionTxt) actionTxt.textContent = '조회하기';
         if (hint) hint.classList.add('hidden');
         if (resBox) resBox.classList.remove('opacity-55');
+        if (stickyBar) stickyBar.classList.add('hidden');
       }
     }
 
@@ -3286,6 +3326,19 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       state.visibleCount = PAGE_SIZE;
       updateFinalSearchButton();
       loadPrices(true);
+      if (window.innerWidth < 768) {
+        const resBox = document.getElementById('itemResultsContainer');
+        if (resBox) {
+          setTimeout(() => {
+            resBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }, 120);
+        }
+      }
+    }
+
+    const mobileStickyBtnEl = document.getElementById('mobileStickySearchBtn');
+    if (mobileStickyBtnEl) {
+      mobileStickyBtnEl.addEventListener('click', () => executeFinalSearch());
     }
 
     async function fetchSgguListSilently(sidoCd) {
@@ -3536,6 +3589,10 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       document.getElementById('hospitalResultsContainer').classList.toggle('hidden', !isHosp);
       if (isHosp) {
         document.getElementById('compareBar').classList.add('hidden');
+        const sb = document.getElementById('mobileStickySearchBar');
+        if (sb) sb.classList.add('hidden');
+      } else {
+        updateFinalSearchButton();
       }
       syncSeoSummaryVisibility();
       syncScrollTopBtn();
@@ -3770,7 +3827,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
 </html>`;
 }
 
-const CACHE_VERSION = 'v7.1';
+const CACHE_VERSION = 'v7.2';
 let memMetaCache = { data: null, ts: 0 };
 const memSgguCache = new Map();
 async function getSgguListCached(db, sidoCd) {
