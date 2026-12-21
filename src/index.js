@@ -1247,7 +1247,7 @@ function renderStaticPage(pageKey) {
         <section class="space-y-2.5">
           <h2 class="text-lg font-extrabold text-slate-900">2. 병원 광고·순위 협찬 없는 중립 가격 비교 및 제공 범위</h2>
           <p>얼마케어는 특정 병원으로부터 광고비·협찬·순위 노출 비용을 일절 받지 않습니다. (단, 무료 서비스 유지 및 운영비 충당을 위해 사이트 일부 영역에 일반 배너·제휴 광고가 게재될 수 있으며, 이는 병원 가격 순위에 어떠한 영향도 미치지 않습니다.) 모든 가격 정보는 <strong>건강보험심사평가원(심평원) <strong class="text-orange-700 font-extrabold">비급여</strong> 진료비 공개 공공데이터(공공저작물 제1유형)</strong>를 기반으로 하며, <strong>전국 상급종합병원·종합병원·병원·치과병원·한방병원·요양병원(병원급 이상)</strong>의 공식 신고 가격을 제공합니다.</p>
-          <p class="text-xs sm:text-sm text-slate-600">※ 동네 1차 의원(의원·치과의원·한의원)은 현재 심평원 공공 API 개방 범위에서 제외되어 있으며(<a href="https://www.hira.or.kr/re/diag/getNpayItemInfo.do" target="_blank" rel="noopener noreferrer" class="underline text-blue-700 font-bold">심평원 누리집 직접 조회 ↗</a>), 향후 정부 API가 의원급까지 확대되면 즉시 반영할 예정입니다.</p>
+          <p class="text-xs sm:text-sm text-slate-600">※ 동네 1차 의원(의원·치과의원·한의원)은 현재 심평원 공공 API 개방 범위에서 제외되어 있으며(건강보험심사평가원 공식 누리집에서 별도 조회 가능), 향후 정부 API가 의원급까지 확대되면 즉시 반영할 예정입니다.</p>
         </section>
         <section class="space-y-2.5">
           <h2 class="text-lg font-extrabold text-slate-900">3. 주요 기능</h2>
@@ -2977,7 +2977,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
         let noticeHtml = '';
         if (isFallback && searchedSggu !== 'ALL') {
           noticeHtml = '<div class="md:col-span-2 bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 text-xs sm:text-sm">' +
-            '<span class="text-amber-950 break-keep">📍 <strong>' + queriedRegion + ' · ' + queriedItem + '</strong> 공개된 병원급(종합·치과·전문병원)이 없어 <strong>' + d.sidoName + ' 전체 ' + baseHospitals.length + '곳</strong>을 대신 보여드려요. <a href="https://www.hira.or.kr/re/diag/getNpayItemInfo.do" target="_blank" rel="noopener noreferrer" class="underline font-extrabold text-amber-800 hover:text-amber-950 ml-1 whitespace-nowrap">동네 의원 심평원 조회 ↗</a></span>' +
+            '<span class="text-amber-950 break-keep">📍 <strong>' + queriedRegion + ' · ' + queriedItem + '</strong> 공개된 병원급(종합·치과·전문병원)이 없어 <strong>' + d.sidoName + ' 전체 ' + baseHospitals.length + '곳</strong>을 대신 보여드려요.</span>' +
             '<div class="flex flex-wrap items-center gap-2 shrink-0">' +
               allViewBtnAmber +
               '<button type="button" id="expandToSidoBtn" class="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shrink-0 whitespace-nowrap">' + d.sidoName + ' 전체로 전환</button>' +
@@ -3861,7 +3861,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
 </html>`;
 }
 
-const CACHE_VERSION = 'v7.4';
+const CACHE_VERSION = 'v7.6';
 let memMetaCache = { data: null, ts: 0 };
 const memSgguCache = new Map();
 async function getSgguListCached(db, sidoCd) {
@@ -4113,18 +4113,13 @@ export default {
                ORDER BY p.cur_amt ASC LIMIT 300`
             ).bind(...codes, sidoObj.cd, cleanSggu).all()).results || [];
             if (!rows.length) {
-              const liveRes = await fetchAndCachePricesOnDemand(env, sidoObj.cd, tab.defaultCode, cleanSggu, '', true);
-              source = liveRes.source;
-              apiError = liveRes.error || '';
-              rows = (await env.DB.prepare(
-                `SELECT h.ykiho, h.yadm_nm, h.cl_cd_nm, h.sido_cd, h.sido_nm, h.sggu_cd, h.sggu_nm, p.npay_cd, p.cur_amt, p.yadm_npay_nm
-                 FROM prices p JOIN hospitals h ON p.ykiho = h.ykiho
-                 WHERE p.npay_cd IN (${ph}) AND h.sido_cd = ? AND h.sggu_cd = ? AND p.cur_amt > 0
-                 ORDER BY p.cur_amt ASC LIMIT 300`
-              ).bind(...codes, sidoObj.cd, cleanSggu).all()).results || [];
-            }
-            if (!rows.length) {
               rows = await queryAllSido();
+              if (!rows.length) {
+                const liveRes = await fetchAndCachePricesOnDemand(env, sidoObj.cd, tab.defaultCode, '', '', true);
+                source = liveRes.source;
+                apiError = liveRes.error || '';
+                rows = await queryAllSido();
+              }
               if (rows.length) fallbackUsed = true;
             }
           } else {
@@ -4220,19 +4215,6 @@ export default {
                ORDER BY p.cur_amt ASC LIMIT 300`
             ).bind(...codes, sidoObj.cd, cleanSggu).all()).results || [];
             if (!rows.length) {
-              for (const repCode of codes.slice(0, 2)) {
-                const liveRes = await fetchAndCachePricesOnDemand(env, sidoObj.cd, repCode, cleanSggu, '', true);
-                source = liveRes.source;
-                apiError = liveRes.error || '';
-              }
-              rows = (await env.DB.prepare(
-                `SELECT h.ykiho, h.yadm_nm, h.cl_cd_nm, h.sido_cd, h.sido_nm, h.sggu_cd, h.sggu_nm, p.npay_cd, p.cur_amt, p.yadm_npay_nm
-                 FROM prices p JOIN hospitals h ON p.ykiho = h.ykiho
-                 WHERE p.npay_cd IN (${ph}) AND h.sido_cd = ? AND h.sggu_cd = ? AND p.cur_amt > 0
-                 ORDER BY p.cur_amt ASC LIMIT 300`
-              ).bind(...codes, sidoObj.cd, cleanSggu).all()).results || [];
-            }
-            if (!rows.length) {
               rows = await queryGrpSido();
               if (!rows.length) {
                 for (const repCode of codes.slice(0, 2)) {
@@ -4298,23 +4280,6 @@ export default {
       let apiError = '';
       let fallbackUsed = false;
 
-      if (cleanSggu) {
-        const liveRes = await fetchAndCachePricesOnDemand(env, sidoObj.cd, itemCd, cleanSggu, '', true);
-        source = liveRes.source;
-        apiError = liveRes.error || '';
-      } else {
-        const existingCnt = await env.DB.prepare(
-          `SELECT COUNT(*) AS cnt FROM prices p JOIN hospitals h ON p.ykiho = h.ykiho
-           WHERE p.npay_cd = ? AND h.sido_cd = ?`
-        ).bind(itemCd, sidoObj.cd).first();
-
-        if (!existingCnt || (existingCnt.cnt || 0) === 0) {
-          const liveRes = await fetchAndCachePricesOnDemand(env, sidoObj.cd, itemCd, '', '', true);
-          source = liveRes.source;
-          apiError = liveRes.error || '';
-        }
-      }
-
       const sidoQuerySql = `SELECT h.ykiho, h.yadm_nm, h.cl_cd_nm, h.sido_cd, h.sido_nm, h.sggu_cd, h.sggu_nm, p.cur_amt, p.yadm_npay_nm
          FROM prices p JOIN hospitals h ON p.ykiho = h.ykiho
          WHERE p.npay_cd = ? AND h.sido_cd = ?
@@ -4329,11 +4294,13 @@ export default {
            ORDER BY p.cur_amt ASC LIMIT 300`
         ).bind(itemCd, sidoObj.cd, cleanSggu).all();
 
-        // 0건 빈 화면 폴백: 선택한 구 결과가 0건이면 시·도 전체 데이터를 자동 조회해 안내
+        // DB 우선 즉시 폴백: 선택한 구에 공개 병원급 자료가 없으면 느린 외부 API를 기다리지 않고 시·도 전체 자료를 즉시 안내
         if (!hospRes.results || hospRes.results.length === 0) {
           let sidoRes = await env.DB.prepare(sidoQuerySql).bind(itemCd, sidoObj.cd).all();
           if (!sidoRes.results || sidoRes.results.length === 0) {
             const fbLive = await fetchAndCachePricesOnDemand(env, sidoObj.cd, itemCd, '', '', true);
+            source = fbLive.source;
+            apiError = fbLive.error || '';
             if (fbLive.fetched > 0) {
               sidoRes = await env.DB.prepare(sidoQuerySql).bind(itemCd, sidoObj.cd).all();
             }
@@ -4345,6 +4312,14 @@ export default {
         }
       } else {
         hospRes = await env.DB.prepare(sidoQuerySql).bind(itemCd, sidoObj.cd).all();
+        if (!hospRes.results || hospRes.results.length === 0) {
+          const liveRes = await fetchAndCachePricesOnDemand(env, sidoObj.cd, itemCd, '', '', true);
+          source = liveRes.source;
+          apiError = liveRes.error || '';
+          if (liveRes.fetched > 0) {
+            hospRes = await env.DB.prepare(sidoQuerySql).bind(itemCd, sidoObj.cd).all();
+          }
+        }
       }
 
       const totalSidoRow = await env.DB.prepare(
@@ -4497,7 +4472,7 @@ export default {
             initialSggu: matchedSgguCd,
             initialHospitalYkiho: '',
           }),
-          { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=600, s-maxage=86400' } }
+          { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=0, s-maxage=86400' } }
         );
       }
     }
