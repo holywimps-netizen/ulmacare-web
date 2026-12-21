@@ -1633,6 +1633,12 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       background: linear-gradient(90deg, #c2410c 0%, #be123c 100%) !important;
     }
     .sticky-cta-enter { animation: ulmaStickySlideUp 0.22s ease-out; }
+    body .step2-nudge-ring {
+      padding: 0.65rem;
+      border: 2px solid #f97316 !important;
+      background-color: #fff7ed !important;
+      box-shadow: 0 0 0 4px rgba(249, 115, 22, 0.16);
+    }
     /* v6.1 Eye-Comfort Soft Paper Tone (reduces OLED/LCD glare while preserving clarity) */
     body .bg-white { background-color: #F7F9FB !important; }
     body .bg-slate-50 { background-color: #EFF3F7 !important; }
@@ -1780,10 +1786,11 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
         </div>
 
         <!-- Step 2: Category & Sub-Option Selection -->
-        <div class="space-y-2">
-          <div class="text-xs font-extrabold text-slate-500 flex items-center gap-1.5">
+        <div id="step2ItemSection" class="space-y-2 rounded-2xl transition-all">
+          <div class="text-xs font-extrabold text-slate-500 flex flex-wrap items-center gap-1.5">
             <span class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-slate-900 text-white text-[10px]">2</span>
             <span>진료 항목 선택</span>
+            <span id="step2NudgeBadge" class="hidden px-2 py-0.5 rounded-full bg-orange-500 text-white text-[11px] font-extrabold">다음 단계 · 항목 선택</span>
           </div>
           <div id="popularChips" class="flex flex-wrap gap-1.5 sm:gap-2"></div>
           <div id="quickOptionsWrap" class="hidden rounded-xl bg-slate-50 border border-slate-200/90 px-3 py-2 space-y-1.5">
@@ -2424,10 +2431,18 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
           }).join('') + '</div>';
         body.querySelectorAll('button[data-modal-dept]').forEach((b) => {
           b.addEventListener('click', () => {
-            deptModalState.deptId = b.getAttribute('data-modal-dept');
-            deptModalState.step = 2;
-            deptModalState.subGroup = '';
-            renderDeptModal();
+            const pickedDeptId = b.getAttribute('data-modal-dept');
+            state.userInteracted = true;
+            state.pendingSubSelect = false;
+            state.activeDept = pickedDeptId;
+            state.activeCatSlug = '';
+            state.item = 'GRP:' + pickedDeptId + '|ALL';
+            state.compareIds = [];
+            state.visibleCount = PAGE_SIZE;
+            closeDeptModal();
+            renderPopularChips();
+            renderQuickOptions();
+            markSearchDirty('cat');
           });
         });
         return;
@@ -2821,7 +2836,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
         syncUrlWithState(data);
         renderPrices();
         if (shouldScroll) {
-          scrollAndFlash('itemResultsContainer', 'statsCard');
+          scrollAndFlash('hospitalList', 'hospitalList');
         }
       } catch (e) {
         clearTimeout(reqTimer);
@@ -3276,14 +3291,21 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       const resBox = document.getElementById('itemResultsContainer');
       const stickyBar = document.getElementById('mobileStickySearchBar');
       const stickyLbl = document.getElementById('mobileStickySearchLabel');
+      const step2Sec = document.getElementById('step2ItemSection');
+      const step2Badge = document.getElementById('step2NudgeBadge');
       if (!lbl || !btn) return;
       const parts = getFinalSearchParts();
       const hlPart = state.searchDirty ? (state.lastChangedPart || null) : null;
+      const isRegionOnlyDirty = state.searchDirty && (hlPart === 'sido' || hlPart === 'sggu');
+      const isReadyToPress = state.searchDirty && !isRegionOnlyDirty;
       const escPart = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
       const renderSeg = (txt, isHl) => {
         if (!txt) return '';
         if (isHl) {
-          return '<span class="cta-part-hl inline-block bg-white text-rose-600 font-extrabold px-1.5 py-0.5 rounded-md shadow-sm">' + escPart(txt) + '</span>';
+          const pillCls = isReadyToPress
+            ? 'bg-white text-rose-600'
+            : 'bg-orange-500 text-white';
+          return '<span class="cta-part-hl inline-block ' + pillCls + ' font-extrabold px-1.5 py-0.5 rounded-md shadow-sm">' + escPart(txt) + '</span>';
         }
         return '<span>' + escPart(txt) + '</span>';
       };
@@ -3296,15 +3318,35 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       const plainSummary = [parts.sidoNm, parts.sgguNm].filter(Boolean).join(' ') + ' · ' + [parts.catNm, parts.subNm].filter(Boolean).join(' ');
       if (stickyLbl) stickyLbl.textContent = plainSummary;
       const isHospMode = state.searchMode === 'hospital';
-      if (state.searchDirty) {
-        btn.classList.remove('bg-blue-600', 'hover:bg-blue-700');
+
+      if (isReadyToPress) {
+        if (step2Sec) step2Sec.classList.remove('step2-nudge-ring');
+        if (step2Badge) step2Badge.classList.add('hidden');
+        btn.classList.remove('bg-blue-600', 'hover:bg-blue-700', 'ring-blue-500/30');
         btn.classList.add('cta-dirty-btn', 'ring-4', 'ring-orange-400/45', 'shadow-xl');
         if (actionTxt) actionTxt.textContent = '👆 눌러서 가격 보기';
-        if (hint) hint.classList.remove('hidden');
+        if (hint) {
+          hint.textContent = '👆 준비 완료! 위 주황색 버튼을 눌러 병원 가격을 확인하세요.';
+          hint.className = 'text-center text-xs sm:text-sm font-extrabold text-rose-600 mt-2';
+        }
         if (resBox) resBox.classList.add('opacity-55', 'transition-opacity');
         if (stickyBar) stickyBar.classList.toggle('hidden', isHospMode);
+      } else if (isRegionOnlyDirty) {
+        if (step2Sec) step2Sec.classList.add('step2-nudge-ring');
+        if (step2Badge) step2Badge.classList.remove('hidden');
+        btn.classList.remove('cta-dirty-btn', 'ring-orange-400/45', 'shadow-xl');
+        btn.classList.add('bg-blue-600', 'hover:bg-blue-700', 'ring-4', 'ring-blue-500/30');
+        if (actionTxt) actionTxt.textContent = '조회하기';
+        if (hint) {
+          hint.textContent = '② 원하시는 진료 항목을 고르시거나, 이대로 보시려면 위 [조회하기] 버튼을 눌러주세요.';
+          hint.className = 'text-center text-xs sm:text-sm font-bold text-orange-700 mt-2';
+        }
+        if (resBox) resBox.classList.add('opacity-55', 'transition-opacity');
+        if (stickyBar) stickyBar.classList.add('hidden');
       } else {
-        btn.classList.remove('cta-dirty-btn', 'ring-4', 'ring-orange-400/45', 'shadow-xl');
+        if (step2Sec) step2Sec.classList.remove('step2-nudge-ring');
+        if (step2Badge) step2Badge.classList.add('hidden');
+        btn.classList.remove('cta-dirty-btn', 'ring-4', 'ring-orange-400/45', 'ring-blue-500/30', 'shadow-xl');
         btn.classList.add('bg-blue-600', 'hover:bg-blue-700');
         if (actionTxt) actionTxt.textContent = '조회하기';
         if (hint) hint.classList.add('hidden');
@@ -3326,14 +3368,6 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
       state.visibleCount = PAGE_SIZE;
       updateFinalSearchButton();
       loadPrices(true);
-      if (window.innerWidth < 768) {
-        const resBox = document.getElementById('itemResultsContainer');
-        if (resBox) {
-          setTimeout(() => {
-            resBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          }, 120);
-        }
-      }
     }
 
     const mobileStickyBtnEl = document.getElementById('mobileStickySearchBtn');
@@ -3827,7 +3861,7 @@ function renderAppHtml({ seoTitle, seoDesc, seoUrl, canonicalUrl, robotsMeta, se
 </html>`;
 }
 
-const CACHE_VERSION = 'v7.2';
+const CACHE_VERSION = 'v7.4';
 let memMetaCache = { data: null, ts: 0 };
 const memSgguCache = new Map();
 async function getSgguListCached(db, sidoCd) {
